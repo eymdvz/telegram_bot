@@ -1,6 +1,96 @@
 # DEV_NOTES — telegram_bot
 
-Latest: Checkpoint 22 — 19 Nov 2026 (daily-reminder live + solat Jumaat merge).
+Latest: Checkpoint 24 — 30 Nov 2026 (admin codes + !all in-topic).
+
+## Checkpoint 24 — 30 Nov 2026 (admin codes + !all in-topic)
+
+Headspace: the NEXT SESSION item from Ch23 (name the acting admin to the
+user) became a full identity scheme, plus !all grew out of General.
+
+What shipped (UNCOMMITTED — same 8 files + admins.js; live-pushed via owner's
+terminal; migrate --yes REQUIRED once for admin_codes):
+- Admin codes: new `admin_codes` table (tg_id unique, 3-digit code, personal
+  channel, name snapshot). Numbers 001–999, owner pinned 000, co-owner
+  codeless (live title as id). `/admincode` (list) · `sync` (bulk fill,
+  tg-id-sorted) · `set <000> <@channel> <@user|id> [triplets…]` (atomic,
+  chain-aware swaps: evict-movers-then-insert) · `clear <@user|id>`.
+- User-DM signatures on all 5 paths: preset rejects, /reject, /msg,
+  swipe-reply relay, warn/ban notices → `— Admin 00X`; owner `— Admin 000`;
+  co-owner live title (`— Admin Adming`, read at send time, never stored).
+  Plain text, no tappable mention; raw tg ids never leave the group.
+- !all wall: `🔰 <code> <@channel> - <@user>`; owner/co-owner keep title
+  display; unmapped fall back to title display. Trigger anywhere in the
+  message, note = message minus token. In-origin blast + reply-threaded,
+  except Topic 2 → General + quiet pointer.
+- /reject confirm quotes the reason: `❌ Rejected #C52 (custom): "<text>"`.
+
+Bugs + lessons:
+104. Chain remaps can't validate OR apply against live rows one-by-one —
+  swaps always read as clashes. Validate against the post-command map
+  (movers exempt), then evict-all-movers + insert-fresh in one pass.
+105. setAdminCode's solo clash check re-broke what the handler allowed —
+  when validation lives in the caller, the writer must not re-litigate it
+  (or must know the chain). Single validation point per command.
+106. "Already coded" lied when writes failed silently (missing table pre-
+  migrate). Sync now reports { fresh, failed } and names migrate. Never
+  let a bulk command report success on zero writes.
+107. Owner-000 needs guarding BOTH ways (others can't take it, owner can't
+  leave it) — I shipped only one direction first.
+108. Co-owner signature from live custom title: empty title → bare "— Admin".
+  Tell the human to set the title in group settings; no code involved.
+
+Open threads: /tpl + /dmreply DMs still unsigned (flagged, owner to say);
+Friday Zohor Jumaat watch; empty autosent scaffold dir (Explorer-delete).
+
+## Checkpoint 23 — 24 Nov 2026 (channel-DM autopilot live + admin UX batch)
+
+Headspace: the evening pivoted off autosent (wrong host — it's GAS-only) onto
+@unijaconfession_chatbot (the bot that actually owns the confess flow), then
+became an admin-UX batch driven by live screenshots.
+
+What shipped (UNCOMMITTED — verify `git status` before commit; all live-pushed
+via owner's terminal, `TGCLOUD_TOKEN` per-command env):
+- Channel-DM autopilot ported test→live: `dm_topics` table, monoforum
+  `-2071779734656` wired (found via `getUpdates?offset=-1`), redirect card
+  (self DM + FAQ links), `dm_admin` tap → admin-General receipt + in-thread ack,
+  `/dmreply|/dmreplyto|/dmreset`. Receipts intentionally to admin General, not
+  the public chat group.
+- `/start` welcome: 4 hyperlinks (61294/44339/66437/46470 + announcement
+  @mention) via `START_LINKS` linkify (rich `{type:'url'}` + HTML `<a>`),
+  ban list wrapped in `blockquote` via `§quote§` markers, event line reworded,
+  `MASK_CONTACTS=false` (owner allows emails/links; group-link gate untouched).
+- Reply-threading ack: staging title now `Pratonton Balasan Confession kepada
+  <ref> (#C)` with post link (`titleBits`/`replyRef`; plain/convert/rebuild
+  paths consistent); admin card ref number hyperlinked (`text_link` entity).
+- Admin safety: Warn/BAN merged into one `⚖️ Warn / Ban` (`mod:` menu,
+  `cardButtons` exported + reused by queued/undone/back rebuilds); reason
+  pickers reordered ringan→sederhana→berat (both warn + ban).
+- Bug: `replyId` TDZ in `handleAdminGroup` — `/msg` and `/tpl` threw
+  ReferenceError (swallowed by `guarded`, total silence). Fixed by moving the
+  declaration to function top. This was the "custom reject not working" root
+  cause, not identity/macro.
+- Custom reject: new `/reject <reason>` command (full standard close-out,
+  `rejcustom:` instruction threaded under the card with owner's exact wording);
+  verdict DM framed as `❌ <rejectUser> / Sebab|Reason: <text>` (locale-aware).
+- Wording: user-side verdicts `mod`/`mods` → `admin` (8 strings, BM+EN).
+
+Bugs + lessons:
+100. `const` used before declaration in a long handler = silent total failure
+  (guarded swallows ReferenceError). When an admin command dies with zero
+  feedback, check declaration order before anything else.
+101. Anonymous/send-as-channel admin messages have `from.is_bot` → intentionally
+  dropped; tell testers to send as themselves before debugging further.
+102. Rich-block plain strings don't auto-link — bare URLs render dead. Linkify
+  at send time (`{type:'url'}` / `<a>`), don't trust raw URLs in rich text.
+103. `proof` for reply flows: staging preview never shows threading — the card
+  after Sahkan is the verdict, or `/debuginfo #C` for the ref fields.
+
+NEXT SESSION (owner-flagged): show WHICH admin acted in admin→user DMs and
+rejects (identity in verdict/relay messages so users know who acted).
+Design tension to resolve: anonymity model (A-id on group surfaces, raw tg_id
+never leaves DB except owner /who) vs. naming the acting admin to the user.
+Candidates: admin's display name/username, A-id-style admin tag, or opt-in
+per-admin. Touches: verdictDM, /msg + /reject DMs, warn/ban DMs, relay DMs.
 
 ## Checkpoint 22 — 19 Nov 2026 (daily-reminder live + solat Jumaat merge)
 

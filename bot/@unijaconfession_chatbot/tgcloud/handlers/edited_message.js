@@ -94,9 +94,9 @@ async function handle(msg) {
             am = await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks: [{ type: 'paragraph', text: aSegs }, ...previewRichAction(t, sub.id, kk, ri)] }, ...threadToPreview });
           } catch {
             try {
-              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub.id, kk, qn), parse_mode: 'HTML', reply_markup: previewActionRow(t, sub.id, kk, ri), ...threadToPreview });
+              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn), parse_mode: 'HTML', reply_markup: previewActionRow(t, sub.id, kk, ri), ...threadToPreview });
             } catch {
-              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub.id, kk, qn).replace(/<[^>]+>/g, ''), reply_markup: previewActionRow(t, sub.id, kk, ri) });
+              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn).replace(/<[^>]+>/g, ''), reply_markup: previewActionRow(t, sub.id, kk, ri) });
             }
           }
           if (am?.message_id) set.actionMsgId = am.message_id;

@@ -1,6 +1,6 @@
 import { db, api } from 'sdk';
 import { eq, and, or, desc, lt, sql } from 'sdk/db';
-import { users, submissions, parts, audit, replyMap, appeals, pendingIntents, edits, deletes, sessions, chatMap, hits, notes, duty, dayOut, crowns, meta, feedback } from '../schema.js';
+import { users, submissions, parts, audit, replyMap, appeals, pendingIntents, edits, deletes, sessions, chatMap, hits, notes, duty, dayOut, crowns, meta, feedback, dmTopics, adminCodes } from '../schema.js';
 import { guarded } from '../lib/errors.js';
 import {
   ADMIN_GROUP_ID, INBOX_TOPIC_ID, CHANNEL_ID,
@@ -9,6 +9,7 @@ import {
   ADMIN_CHAT_TOPIC_ID, MAX_OPEN_SESSIONS, SESSION_IDLE_MIN, CHAT_SLOWMODE_SEC,
   MASK_CONTACTS, TEXT_LIMITS, DRIP_FEED, CHANNEL_URL, BURST_MSG_LIMIT, BURST_WINDOW_SEC, LANG, ALL_COOLDOWN_SEC,
   REPLY_GUIDE_URL, GROUP_LINK_URL, FAQ_URL, LOWQ_BLOCK, PROFANITY_MASK, DISCUSSION_GROUP_ID,
+  MONOFORUM_CHAT, MONOFORUM_LINK, SEND_TO_BOT_URL,
 } from '../lib/config.js';
 
 // Confession-to-channel v1. Single inbox topic, anonymous cards (#C + alias).
@@ -64,7 +65,7 @@ export async function checkBan(userRow) {
   return { blocked: fmtUntil(until), justExpired: false };
 }
 
-import { isAdmin, groupAdmins, adminDisplay, lookupAdmin } from '../lib/admins.js';
+import { isAdmin, groupAdmins, adminDisplay, lookupAdmin, adminTag, listAdminCodes, setAdminCode, syncAdminCodes, resolveAdminRef, normChannel } from '../lib/admins.js';
 import { banNotice, warnCounts, whoOf, cardWho, dispAid, aidOf, resolveIdentity, aliasProblem, maskContacts, detectReplyPrefix, detectGroupLink, detectAdNudge, isLowQuality, censorProfanity, pollRender, pollCensor, textAllowed, flushQueue, queuedCount, kindOf, KIND_TAGS, KIND_CARDS, danaLabel, danaTag, detectIntent, adminStatsText, astatsRow, oldestPage, tutRow, atutRow, dutyGreens, touchSeen, bumpOut, markDeadByTg, botStatsText, askCatLabel, crownLeaders, crownMap, maintOn, setMaint, midnightActive, setMidnight, syncFaq, debugOn, setDebug, debugDump, tag } from '../lib/moderation.js';
 import { STR, L } from '../lib/strings.js';
 import { CHANGELOG } from '../lib/changelog.js';
@@ -77,6 +78,22 @@ const threadOrInbox = (t) => {
   const id = t ?? INBOX_TOPIC_ID;
   return id === 1 ? {} : { message_thread_id: id };
 };
+
+// ---- Channel-DM autopilot (ported from TESTING-ROBOT trial) ----
+// Guest messages arrive as plain messages in the monoforum chat; the bot
+// redirects them to DM with a cooldown card. Receipts go to the admin
+// group General (inboxThread) — never the public chat group.
+const DM_HEAD = 'ᴮᴼᵀ ᴬᵁᵀᴼᴹᴬᵀᴱᴰ ᴹᴱˢˢᴬᴳᴱ';
+const DM_COOLDOWN_S = 3600;
+function dmMsg(t) {
+  return `${DM_HEAD}\n\n${t}`;
+}
+function dmEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function dmLink(msgId) {
+  return msgId ? `${MONOFORUM_LINK}/${msgId}` : MONOFORUM_LINK;
+}
 
 // Command directory (A: role-aware /help texts · C: autocomplete scopes).
 const USER_COMMANDS = [
@@ -136,7 +153,7 @@ const ADMIN_COMMANDS = [
   { command: 'changelog', description: 'Version + recent changes' },
 ];
 const adminHelpText = () =>
-  '/stats — pending + queued counts\n/botstats — bot-wide totals (users, submissions, talk)\n/flush — post oldest queued now\n/ban — reply to a card: /ban <duration> <reason>\n/unban — reply to a card, or /unban <user id>\n/startchat — reply to a user message, or /startchat <UID>\n/unbutton — strip keyboards off a post: /unbutton <C-id>\n/dbstatus — table counts + status mix\n/adminstats — admin leaderboard: /adminstats [7d|30d|all]\n/crown — monthly crowns: most actions + fastest triage (owner)\n/faqsync — pull Sheet FAQ rows to DB (owner)\n/setcid — set paid alias: /setcid <UID> <Name> (owner)\n/clearcid — clear alias (owner)\n/tpl — reply templates: reply to a card, or /tpl #C<id>\n/msg — custom DM: reply to a card with /msg <text>\n/maintenance — pause/resume new submissions: /maintenance [on|off] (owner)\n/midnight — midnight notice: /midnight [on|off|auto] (owner)\n/debugmode — id markers on cards: /debugmode [on|off] (owner)\n/debuginfo — full #C dump to owner DM: /debuginfo #C<id> (owner)\n/recent — latest mod actions: /recent [n]\n/oldest — longest-waiting queue items\n/note — reply pins a card note; /note <UID>|#C<id> <text> for author/card\n/unnote — reply clears card notes; /unnote <UID> clears the author note\n/notes — list all active notes\n/onduty — toggle your on-duty flag (!all pings greens)\n/dutyroster — who is on duty\n/announce — draft a broadcast: /announce <text> (owner; Confirm to blast)\n/tutorial — how-to guide\n/changelog — version + recent changes\n/synccommands — refresh autocomplete menus\nTip: swipe-reply on a card to message the user anonymously.';
+  '/stats — pending + queued counts\n/botstats — bot-wide totals (users, submissions, talk)\n/flush — post oldest queued now\n/ban — reply to a card: /ban <duration> <reason>\n/unban — reply to a card, or /unban <user id>\n/startchat — reply to a user message, or /startchat <UID>\n/unbutton — strip keyboards off a post: /unbutton <C-id>\n/dbstatus — table counts + status mix\n/adminstats — admin leaderboard: /adminstats [7d|30d|all]\n/crown — monthly crowns: most actions + fastest triage (owner)\n/faqsync — pull Sheet FAQ rows to DB (owner)\n/setcid — set paid alias: /setcid <UID> <Name> (owner)\n/clearcid — clear alias (owner)\n/admincode — admin ID codes: /admincode [sync|set <000> <@channel> <@user|id> …|clear <@user|id>] (owner)\n/tpl — reply templates: reply to a card, or /tpl #C<id>\n/msg — custom DM: reply to a card with /msg <text>\n/reject — custom reject: reply to a card with /reject <reason>\n/maintenance — pause/resume new submissions: /maintenance [on|off] (owner)\n/midnight — midnight notice: /midnight [on|off|auto] (owner)\n/debugmode — id markers on cards: /debugmode [on|off] (owner)\n/debuginfo — full #C dump to owner DM: /debuginfo #C<id> (owner)\n/recent — latest mod actions: /recent [n]\n/oldest — longest-waiting queue items\n/note — reply pins a card note; /note <UID>|#C<id> <text> for author/card\n/unnote — reply clears card notes; /unnote <UID> clears the author note\n/notes — list all active notes\n/onduty — toggle your on-duty flag (!all pings greens)\n/dutyroster — who is on duty\n/announce — draft a broadcast: /announce <text> (owner; Confirm to blast)\n/tutorial — how-to guide\n/changelog — version + recent changes\n/synccommands — refresh autocomplete menus\nTip: swipe-reply on a card to message the user anonymously.';
 
 // Push autocomplete menus: default (users), chat-administrators (mods),
 // super-admin DM (users + /who). Run via /synccommands after command changes.
@@ -151,14 +168,13 @@ async function syncCommands() {
   return res.map((r) => (r === true ? 'ok' : 'FAIL:' + String(r?.description ?? r?.message ?? r).slice(0, 80)));
 }
 
-function cardButtons(cId) {
+export function cardButtons(cId) {
   return { inline_keyboard: [[
     { text: '✅ Accept', callback_data: `accept:${cId}` },
   ], [
     { text: '❌ Reject', callback_data: `reject:${cId}` },
-    { text: '⚠️ Warn', callback_data: `warn:${cId}` },
   ], [
-    { text: '⛔ BAN', callback_data: `ban:${cId}` },
+    { text: '⚖️ Warn / Ban', callback_data: `mod:${cId}` },
   ]] };
 }
 
@@ -173,8 +189,35 @@ function strippedFlags(msg) {
 // Shared plain preview-action (staging + edit-rebuilds): labeled text + rows.
 // Rich styling lives only in staging's first attempt; rebuilds reuse this
 // plain shape (same precedent as the convert fallback).
-export function previewActionText(T, subId, k, aNotes) {
-  return `${T.actionLead} <b>${T.preview(subId, k)}</b>:${aNotes}`;
+// Reply threading: when the submission answers a channel post, the title
+// names it with the post link (segs = rich entities, html = linked, text = bare).
+export function replyRef(T, sub) {
+  if (!sub || (sub.refId == null && sub.refMsgId == null)) return null;
+  const url = sub.refMsgId ? `https://t.me/unijaconfession/${sub.refMsgId}` : null;
+  const label = sub.refId ? `#C${sub.refId}` : T.replyToPost;
+  return { label, url };
+}
+export function titleBits(T, sub, k) {
+  const r = replyRef(T, sub);
+  if (!r) {
+    const t = T.preview(sub.id, k);
+    return { segs: [{ type: 'bold', text: t }], html: `<b>${t}</b>`, text: t };
+  }
+  const pre = T.previewReplyPre, post = T.previewReplyPost(sub.id);
+  const le = String(r.label).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (!r.url) {
+    const t = `${pre}${r.label}${post}`;
+    return { segs: [{ type: 'bold', text: t }], html: `<b>${pre}${le}${post}</b>`, text: t };
+  }
+  return {
+    segs: [{ type: 'bold', text: pre }, { type: 'url', text: r.label, url: r.url }, { type: 'bold', text: post }],
+    html: `<b>${pre}</b><a href="${r.url}">${le}</a><b>${post}</b>`,
+    text: `${pre}${r.label} ${r.url}${post}`,
+  };
+}
+export function previewActionText(T, sub, k, aNotes) {
+  const tb = titleBits(T, sub, k);
+  return `${T.actionLead} ${tb.html}:${aNotes}`;
 }
 export function previewActionRow(T, subId, k, intent) {
   return { inline_keyboard: [[
@@ -219,11 +262,21 @@ async function postCard(threadMsgId, sub, who, kindLabel, stripped, tag = null) 
     const by = await lookupAdmin(Number(note.adminId)).catch(() => null);
     noteLine = `\n📝 ${note.text.slice(0, 300)}${by ? ` — ${adminDisplay(by)}` : ''}`;
   }
+  const tagText = tag ? tag + '\n' : '';
+  // Reply threading: hyperlink the ref number to the channel post
+  // (offsets are UTF-16 units — indexOf on the JS string gives them directly).
+  const cardEntities = [];
+  if (tag && sub && sub.refMsgId && (sub.refId != null || sub.refMsgId != null)) {
+    const refLabel = sub.refId ? `#C${sub.refId}` : String(sub.refMsgId);
+    const at = tagText.indexOf(refLabel);
+    if (at >= 0) cardEntities.push({ type: 'text_link', offset: at, length: refLabel.length, url: `https://t.me/unijaconfession/${sub.refMsgId}` });
+  }
   const card = await api.sendMessage({
     chat_id: ADMIN_GROUP_ID,
     ...inboxThread(),
     ...(threadMsgId ? { reply_parameters: { message_id: threadMsgId } } : {}),
-    text: `${tag ? tag + '\n' : ''}#C${sub.id} · ${kindLabel} · 👤 ${who}${stripNote}${noteLine}${await debugOn().catch(() => false) ? `\n⚙️ #C${sub.id} · u${sub.userId} · ${sub.kind ?? '?'} · ${sub.status}` : ''}`,
+    text: `${tagText}#C${sub.id} · ${kindLabel} · 👤 ${who}${stripNote}${noteLine}${await debugOn().catch(() => false) ? `\n⚙️ #C${sub.id} · u${sub.userId} · ${sub.kind ?? '?'} · ${sub.status}` : ''}`,
+    ...(cardEntities.length ? { entities: cardEntities } : {}),
     reply_markup: cardButtons(sub.id),
   });
   await db.update(submissions).set({ inboxCardId: card.message_id }).where(eq(submissions.id, sub.id)).run();
@@ -448,7 +501,7 @@ async function applyBan(targetUser, adminId, threadId, until, reason) {
     await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `Banned ${await cardWho(targetUser)} ${fmtUntil(until)} — ${reason}` });
   }
   try {
-    await api.sendMessage({ chat_id: targetUser.tgId, text: banNotice(until, reason, true) });
+    await api.sendMessage({ chat_id: targetUser.tgId, text: `${banNotice(until, reason, true)}\n${await adminTag(adminId).catch(() => '— Admin')}` });
   } catch {}
 }
 
@@ -575,7 +628,7 @@ export async function submitConfession({ from, chatId, messageId, content, strip
   const intentNote = intentLabel ? `\n(Nampak seperti ${intent === 'question' ? 'soalan' : intent === 'lost' ? 'lost' : 'found'} — tekan di bawah untuk post dengan ${KIND_TAGS[intent]}.)` : intent === 'chat' ? '\n(Nak berhubung dengan admin? Tekan di bawah.)' : '';
   const maskNote = stripped.some((s) => s.startsWith('contact')) ? T.maskNote : '';
   const qNote = (KIND_TAGS[k] && k !== 'confession') ? T.kindNote(k === 'dana' ? danaTag(sub) : KIND_TAGS[k]) : '';
-  const aTitle = T.preview(sub.id, k);
+  const tb = titleBits(T, sub, k);
   const midNite = await midnightActive().catch(() => false);
   // Declared-intent kinds skip the ad nudge (suggest allows prices, dana
   // collects money) — plain confessions still nudge as today.
@@ -647,8 +700,8 @@ export async function submitConfession({ from, chatId, messageId, content, strip
         previewId = m?.message_id ?? null;
       }
     }
-    const actionSegs = [T.actionLead + ' ', { type: 'bold', text: aTitle }, ':' + aNotes];
-    const actionHtml = `${T.actionLead} <b>${aTitle}</b>:${aNotes}`;
+    const actionSegs = [T.actionLead + ' ', ...tb.segs, ':' + aNotes];
+    const actionHtml = `${T.actionLead} ${tb.html}:${aNotes}`;
     let actionId = null;
     const threadToPreview = previewId ? { reply_parameters: { message_id: previewId } } : {};
     try {
@@ -1265,17 +1318,21 @@ async function dropAnnounce(chatId, thread, fromMsg) {
 async function handleAdminGroup(msg, text) {
   const sender = msg.from?.id;
   const threadId = msg.message_thread_id ?? null;
+  const replyId = msg.reply_to_message?.message_id ?? null;
   await flushQueue(false).catch(() => {}); // drip-feed: release due queued posts (no-op when DRIP_FEED off)
-  // Owner-only mass mention: trigger groupwide, blast lands in General (never
-  // Topic 2). Non-owners get silence (mirrors the anonymous-admin rule).
-  if (text.startsWith('!all') || text.startsWith('!active')) {
+  // Owner-only mass mention: !all / !active anywhere in the message
+  // (start/middle/end). In-origin blast, except User chat (Topic 2)
+  // redirects to General + one quiet pointer. Non-owners get silence
+  // (mirrors the anonymous-admin rule).
+  const allMatch = text.match(/(^|\s)!(all|active)(?=\s|$|[.,;:!?])/);
+  if (allMatch) {
     if (!isSuper(sender)) return;
-    const greensOnly = text.startsWith('!active');
-    const note = (greensOnly ? text.slice(7) : text.slice(4)).trim();
+    const greensOnly = allMatch[2] === 'active';
+    const note = text.replace(allMatch[0], ' ').trim().replace(/\s+/g, ' ');
     const act = greensOnly ? 'mention_active' : 'mention_all';
     const members = await groupAdmins().catch(() => []);
     if (!members.length) {
-      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'No admins found.' });
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'No admins found.', ...(msg.message_id ? { reply_parameters: { message_id: msg.message_id } } : {}) });
       return;
     }
     let targets = members;
@@ -1287,17 +1344,32 @@ async function handleAdminGroup(msg, text) {
       else fallback = true;
     }
     // Offsets are UTF-16 units on both sides — compute from the same string.
+    // Wall identity: owner/co-owner keep title display; coded admins show
+    // "🔰 <code> <@channel> - <@user>"; unmapped fall back to title display.
     let body = `📢${note ? ' ' + note : ''}\n`;
     if (fallback) body += `⚠️ No one on duty — pinged all.\n`;
     const entities = [];
+    const codeRows = await db.all(sql`SELECT tg_id AS tgId, code, channel FROM admin_codes`).catch(() => []);
+    const codeMap = new Map((codeRows ?? []).map((r) => [Number(r.tgId), r]));
     for (const m of targets) {
-      const disp = adminDisplay(m);
+      const c = codeMap.get(m.id);
+      const vip = m.id === SUPER_ADMIN_ID || SUPER_IDS.includes(m.id);
+      const who = m.username ? '@' + m.username : m.name;
+      const disp = (!vip && c?.code) ? `🔰 ${c.code}${c.channel ? ` ${c.channel}` : ''} - ${who}` : adminDisplay(m);
       const at = body.length;
       body += `${disp}\n`;
       if (!m.username) entities.push({ type: 'text_mention', offset: at, length: disp.length, user: { id: m.id, first_name: m.name } });
     }
     try {
-      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, text: body, ...(entities.length ? { entities } : {}) });
+      const inUserChat = threadId === ADMIN_CHAT_TOPIC_ID;
+      const dest = inUserChat ? {} : threadOrInbox(threadId);
+      // Reply-thread the wall under the !all command when it stays in-topic
+      // (cross-topic replies are invalid, so the General redirect goes plain).
+      const thread = !inUserChat && msg.message_id ? { reply_parameters: { message_id: msg.message_id } } : {};
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...dest, ...thread, text: body, ...(entities.length ? { entities } : {}) });
+      if (inUserChat) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: '📢 Mention blast moved to General.', ...(msg.message_id ? { reply_parameters: { message_id: msg.message_id } } : {}) }).catch(() => {});
+      }
     } catch {
       await api.sendMessage({ chat_id: ADMIN_GROUP_ID, text: body }).catch(() => {});
     }
@@ -1311,6 +1383,57 @@ async function handleAdminGroup(msg, text) {
   }
   if (text.startsWith('/endadminsession')) {
     await cmdEndSession(msg, text, threadOrInbox(threadId)).catch(() => {});
+    return;
+  }
+  // Channel-DM admin writes (ported from the trial): /dmreply <userId> <text>,
+  // /dmreplyto <userId> <msgId> <text>, /dmreset <userId>. Work from every topic.
+  if (text.startsWith('/dmreset') || text.startsWith('/dmreply')) {
+    const cmd = text.split(' ')[0].split('@')[0];
+    if (cmd === '/dmreset') {
+      const userId = Number(text.split(/\s+/)[1]);
+      if (!userId) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Usage:\n/dmreset <userId>' });
+        return;
+      }
+      try {
+        const row = await db.select().from(dmTopics).where(eq(dmTopics.topicId, userId)).get();
+        if (row) {
+          await db.update(dmTopics).set({ lastCardAt: 0, wantAdmin: 0 }).where(eq(dmTopics.topicId, userId)).run();
+        } else {
+          await db.insert(dmTopics).values({ topicId: userId, userId, lastCardAt: 0, wantAdmin: 0, lastMsgAt: 0 }).run();
+        }
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `DM cooldown cleared for ${userId} — next message re-sends the card.` });
+      } catch (e) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `DM reset failed: ${(e?.description || e?.message || e)}`.slice(0, 400) });
+      }
+      return;
+    }
+    // /dmreply | /dmreplyto
+    const parts = text.split(/\s+/);
+    const userId = Number(parts[1]);
+    let replyTo = null;
+    let bodyParts;
+    if (cmd === '/dmreplyto') {
+      replyTo = Number(parts[2]);
+      bodyParts = parts.slice(3);
+    } else {
+      bodyParts = parts.slice(2);
+    }
+    if (!userId || (cmd === '/dmreplyto' && !replyTo) || !bodyParts.length) {
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Usage:\n/dmreply <userId> <text>\n/dmreplyto <userId> <msgId> <text>' });
+      return;
+    }
+    const params = { chat_id: MONOFORUM_CHAT, direct_messages_topic_id: userId, text: dmMsg(bodyParts.join(' ')) };
+    if (replyTo) params.reply_parameters = { message_id: replyTo };
+    try {
+      const r = await api.sendMessage(params);
+      try {
+        await db.update(dmTopics).set({ lastMsgId: r.message_id }).where(eq(dmTopics.topicId, userId)).run();
+      } catch (e2) { /* stamp best-effort */ }
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `DM sent → msg ${r.message_id} (topic ${userId}${replyTo ? `, reply to ${replyTo}` : ''})\n${dmLink(r.message_id)}` });
+    } catch (e) {
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `DM failed: ${(e?.description || e?.message || e)}`.slice(0, 400) });
+    }
     return;
   }
   if (text.startsWith('/announce')) {
@@ -1688,6 +1811,138 @@ async function handleAdminGroup(msg, text) {
     await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `🏷️ ${await aidOf(target)} is now “${String(name).trim()}”.` });
     return;
   }
+  // Owner-only admin ID codes: /admincode (list) · /admincode sync (bulk
+  // fill) · /admincode set <000> <@channel> <@user|id> [more triplets…]
+  // (remap, atomic) · /admincode clear <@user|id>.
+  if (text.startsWith('/admincode')) {
+    if (!isSuper(sender)) return;
+    const args = text.slice(10).trim().split(/\s+/).filter(Boolean);
+    const sub = (args[0] ?? 'list').toLowerCase();
+    const fmtRows = async () => {
+      const rows = await listAdminCodes().catch(() => []);
+      const live = await groupAdmins().catch(() => []);
+      if (!rows.length) return 'No codes yet — run /admincode sync.';
+      return rows.map((r) => {
+        const m = (live ?? []).find((x) => x.id === Number(r.tgId));
+        const who = m ? (m.username ? '@' + m.username : m.name) : (r.name ?? '');
+        return `${r.code} — ${r.channel ?? '(no channel)'} — ${who} (${r.tgId})`;
+      }).join('\n');
+    };
+    if (sub === 'sync') {
+      const members = await groupAdmins().catch(() => []);
+      if (!members.length) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: '👮 No live admins found — is the bot an admin of this group?' });
+        return;
+      }
+      const { fresh, failed } = await syncAdminCodes(members).catch(() => ({ fresh: [], failed: members.length }));
+      await db.insert(audit).values({ adminId: sender, action: 'admincode_sync', targetUserId: null, reason: `+${fresh.length}!${failed}` }).run().catch(() => {});
+      if (failed) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId),
+          text: `👮 Sync wrote nothing usable (+${fresh.length} new, ${failed} failed) — the admin_codes table is probably missing. Run \`migrate --yes\`, push again, then /admincode sync.` });
+      } else if (fresh.length) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId),
+          text: `👮 Synced — +${fresh.length} new:\n${fresh.map((f) => `${f.code} — ${f.name} (${f.id})`).join('\n')}` });
+      } else {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: '👮 All admins already coded.' });
+      }
+      return;
+    }
+    if (sub === 'clear') {
+      const who = args[1];
+      if (!who) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Usage: /admincode clear <@user|id>.' });
+        return;
+      }
+      const members = await groupAdmins().catch(() => []);
+      const m = resolveAdminRef(members, who);
+      const tgId = m?.id ?? (/^\d+$/.test(who) ? Number(who) : null);
+      if (!tgId) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 No such admin: ${who}.` });
+        return;
+      }
+      if (tgId === SUPER_ADMIN_ID) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: '👮 Owner stays 000 — not clearable.' });
+        return;
+      }
+      await db.delete(adminCodes).where(eq(adminCodes.tgId, tgId)).run().catch(() => {});
+      await db.insert(audit).values({ adminId: sender, action: 'admincode_clear', targetUserId: null, reason: String(tgId) }).run().catch(() => {});
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 Code cleared for ${m ? (m.username ? '@' + m.username : m.name) : tgId} — sync or set to re-issue.` });
+      return;
+    }
+    if (sub === 'set') {
+      const rest = args.slice(1);
+      if (!rest.length || rest.length % 3 !== 0) {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Usage: /admincode set <000> <@channel> <@user|id> [more triplets…].' });
+        return;
+      }
+      const members = await groupAdmins().catch(() => []);
+      const triples = [];
+      for (let i = 0; i < rest.length; i += 3) {
+        const code = String(rest[i]).trim();
+        const chan = normChannel(rest[i + 1]);
+        const who = rest[i + 2];
+        if (!/^\d{3}$/.test(code)) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 Bad code "${rest[i]}" — use 000…999.` });
+          return;
+        }
+        if (!chan) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 Bad channel "${rest[i + 1]}" — use @handle form.` });
+          return;
+        }
+        const m = resolveAdminRef(members, who);
+        if (!m) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 No such admin: ${who} (live group admins only).` });
+          return;
+        }
+        triples.push({ code, channel: chan, tgId: m.id, name: m.username ? '@' + m.username : m.name });
+      }
+      const seen = new Set();
+      const seenTg = new Set();
+      for (const p of triples) {
+        if (seen.has(p.code)) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 Duplicate ${p.code} in one command — fix and retry (nothing applied).` });
+          return;
+        }
+        seen.add(p.code);
+        if (seenTg.has(p.tgId)) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 ${p.name} appears twice in one command — one code per admin (nothing applied).` });
+          return;
+        }
+        seenTg.add(p.tgId);
+      }
+      const existing = await listAdminCodes().catch(() => []);
+      // Chain-aware: a code held by someone who is ALSO moving in this same
+      // command is not a clash (swaps/moves resolve together in the final map).
+      for (const p of triples) {
+        const clash = (existing ?? []).find((r) => r.code === p.code && Number(r.tgId) !== p.tgId && !seenTg.has(Number(r.tgId)));
+        if (clash) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 ${p.code} is taken — remap it first (nothing applied).` });
+          return;
+        }
+      }
+      // Chain moves (swaps) can't apply one-by-one — a target code stays
+      // "taken" until its holder moves. So: evict all moving rows, insert fresh.
+      // (Pre-validation above already guarantees the final map is clash-free.)
+      for (const p of triples) {
+        await db.delete(adminCodes).where(eq(adminCodes.tgId, p.tgId)).run().catch(() => {});
+      }
+      let applied = 0;
+      for (const p of triples) {
+        const r = await setAdminCode(p.tgId, p.code, p.channel, p.name).catch(() => ({ error: 'failed' }));
+        if (r?.error) {
+          await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 ${p.code}: ${r.error} (applied ${applied}/${triples.length} — re-run the rest).` });
+          return;
+        }
+        applied++;
+      }
+      await db.insert(audit).values({ adminId: sender, action: 'admincode_set', targetUserId: null, reason: triples.map((p) => `${p.code}=${p.tgId}=${p.channel}`).join(',').slice(0, 120) }).run().catch(() => {});
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId),
+        text: `👮 Codes set:\n${triples.map((p) => `${p.code} — ${p.channel} — ${p.name} (${p.tgId})`).join('\n')}` });
+      return;
+    }
+    await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `👮 Admin codes:\n${await fmtRows()}` });
+    return;
+  }
   // Owner-only FAQ sync: Sheet CSV → faq replica. Silent for others.
   if (text.startsWith('/faqsync')) {
     if (!isSuper(sender)) return;
@@ -1772,13 +2027,55 @@ async function handleAdminGroup(msg, text) {
     }
     try {
       if (target) {
-        if (sub.userMessageId) await api.sendMessage({ chat_id: target.tgId, text: body, reply_parameters: { message_id: sub.userMessageId } });
-        else await api.sendMessage({ chat_id: target.tgId, text: body });
+        const sig = await adminTag(sender).catch(() => '— Admin');
+        if (sub.userMessageId) await api.sendMessage({ chat_id: target.tgId, text: `${body}\n${sig}`, reply_parameters: { message_id: sub.userMessageId } });
+        else await api.sendMessage({ chat_id: target.tgId, text: `${body}\n${sig}` });
         await bumpOut();
       }
     } catch {}
     await db.insert(audit).values({ adminId: sender, action: 'msg_custom', targetUserId: target.id, reason: `#C${sub.id}: ${body.slice(0, 120)}` }).run().catch(() => {});
     await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `✉️ Custom message sent for #C${sub.id}.` });
+    return;
+  }
+  // Reject with a custom reason: reply to a card with /reject <text> → same
+  // close-out as the preset reasons (status, audit, 👎, ❌ DM, stripped card).
+  if (text.startsWith('/reject')) {
+    if (!(await isAdmin(sender))) return;
+    const body = text.slice(7).trim();
+    const sub = replyId ? await submissionByReply(replyId).catch(() => null) : null;
+    if (!sub || !body) {
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Usage: reply to a card with /reject <reason>.' });
+      return;
+    }
+    if ((sub.status !== 'pending' && sub.status !== 'warned' && sub.status !== 'queued') || sub.mediaKind === 'report') {
+      await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: 'Already handled — see card.' });
+      return;
+    }
+    const target = await db.select().from(users).where(eq(users.id, sub.userId)).get().catch(() => null);
+    await db.update(submissions).set({ status: 'rejected' }).where(eq(submissions.id, sub.id)).run();
+    await db.insert(audit).values({ adminId: sender, action: 'reject', targetUserId: sub.userId, reason: `#C${sub.id}:custom:${body.slice(0, 120)}` }).run().catch(() => {});
+    if (sub.inboxCardId) {
+      try {
+        await api.editMessageReplyMarkup({ chat_id: ADMIN_GROUP_ID, message_id: sub.inboxCardId, reply_markup: { inline_keyboard: [] } });
+      } catch {}
+      try {
+        await api.sendMessage({ chat_id: ADMIN_GROUP_ID, text: `❌ Rejected — custom\n#C${sub.id}`, reply_parameters: { message_id: sub.inboxCardId } });
+      } catch {}
+    }
+    if (target) {
+      try {
+        if (sub.userMessageId) await api.setMessageReaction({ chat_id: target.tgId, message_id: sub.userMessageId, reaction: [{ type: 'emoji', emoji: '👎' }] });
+      } catch {}
+      try {
+        const Tu = L(target);
+        const sig = await adminTag(sender).catch(() => '— Admin');
+        const verdict = `❌ ${Tu.rejectUser(sub.id)}\n${Tu.rejectReason}: ${body}\n${sig}`;
+        if (sub.userMessageId) await api.sendMessage({ chat_id: target.tgId, text: verdict, reply_parameters: { message_id: sub.userMessageId } });
+        else await api.sendMessage({ chat_id: target.tgId, text: verdict });
+        await bumpOut();
+      } catch {}
+    }
+    await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...threadOrInbox(threadId), text: `❌ Rejected #C${sub.id} (custom): "${body.slice(0, 200)}"` });
     return;
   }
   if (text.startsWith('/unbutton')) {
@@ -1854,7 +2151,6 @@ async function handleAdminGroup(msg, text) {
     return;
   }
   // Mod commands: /ban (reply-to-card) and /unban (reply-to-card or <user id>).
-  const replyId = msg.reply_to_message?.message_id ?? null;
   if (text.startsWith('/ban') || text.startsWith('/unban')) {
     if (!(await isAdmin(sender))) return;
     let target = null;
@@ -1900,7 +2196,8 @@ async function handleAdminGroup(msg, text) {
     const target = await db.select().from(users).where(eq(users.id, sub.userId)).get();
     if (!target) return;
     let sentId = null;
-    const rtext = `${(STR[LANG] ?? STR.ms).adminHead(sub.id)}\n${msg.text}`.slice(0, 4000);
+    const sig = await adminTag(sender).catch(() => '— Admin');
+    const rtext = `${(STR[LANG] ?? STR.ms).adminHead(sub.id)}\n${msg.text}\n${sig}`.slice(0, 4000);
     const rthread = sub.userMessageId ? { reply_parameters: { message_id: sub.userMessageId } } : {};
     try {
       try {
@@ -2029,6 +2326,66 @@ export async function sendMenu(chatId, T, opts = {}) {
   }
 }
 
+// Hidden hyperlinks for the /start welcome. Strings carry `label + bare URL`
+// (keeps strings.js readable + the plain-text shape intact); both send paths
+// below convert the 4 known pairs — rich blocks get { type:'url' } segments
+// (trial probe link-inline shape), the HTML fallback gets <a href>.
+const START_LINKS = [
+  { re: /([^\n]+)\n(https:\/\/t\.me\/unijaconfession\/61294)/g }, // label line + ad-ban URL
+  { re: /([^\n]+)\n(https:\/\/t\.me\/unijaconfession\/44339)/g }, // label line + General Notes URL
+  { re: /(#unijafaq) 👉 (https:\/\/t\.me\/unijaconfession\/66437)/g },
+  { re: /((?:ikut cara di channel|follow the channel guide)): (https:\/\/t\.me\/unijaconfession\/46470)/g },
+  { re: /(@officialUniSZAannouncement)/g, to: 'https://t.me/officialUniSZAannouncement' },
+];
+function richLinked(text) {
+  let segs = [text];
+  for (const entry of START_LINKS) {
+    const re = entry.re || entry;
+    const out = [];
+    for (const s of segs) {
+      if (typeof s !== 'string') { out.push(s); continue; }
+      let last = 0; let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(s))) {
+        if (m.index > last) out.push(s.slice(last, m.index));
+        out.push({ type: 'url', text: m[1], url: m[2] || entry.to });
+        last = m.index + m[0].length;
+      }
+      if (last < s.length) out.push(s.slice(last));
+    }
+    segs = out.filter((x) => x !== '');
+  }
+  return segs.length === 1 ? segs[0] : segs;
+}
+function htmlLinked(escaped) {
+  let t = escaped;
+  for (const entry of START_LINKS) {
+    const re = entry.re || entry;
+    re.lastIndex = 0;
+    t = t.replace(re, (mm, p1, p2) => `<a href="${p2 || entry.to}">${p1}</a>`);
+  }
+  return t;
+}
+// Quote runs for the /start welcome: `\n§quote§\n...bullets...\n§quote§\n`
+// inside a §§-chunk become a real blockquote (trial probe blockquote shape).
+function chunkBlocks(c, headSegs) {
+  const parts = String(c).split('\n§quote§\n');
+  const out = [];
+  parts.forEach((p, i) => {
+    if (i % 2 === 1) {
+      if (p) out.push({ type: 'blockquote', blocks: [{ type: 'paragraph', text: richLinked(p) }] });
+    } else if (headSegs && i === 0) {
+      out.push({ type: 'paragraph', text: headSegs.concat(richLinked(p)) });
+    } else if (p) {
+      out.push({ type: 'paragraph', text: richLinked(p) });
+    }
+  });
+  return out;
+}
+function htmlQuoted(escaped) {
+  return escaped.split('\n§quote§\n').map((p, i) => (i % 2 === 1 ? `<blockquote>${p}</blockquote>` : p)).join('');
+}
+
 // Onboarding sender (locale passed in — first-run picker and /changelanguage
 // choose it, /start reuses the saved one). Split bubbles: onboarding text
 // first, menu second (silent) — same menu both shapes see everywhere.
@@ -2046,14 +2403,17 @@ export async function sendStart(chatId, from, T) {
   // Split bubbles: onboarding text first, menu second (silent).
   // `\n§§\n` markers in the body become real dividers (rich) or ─── lines.
   const chunks = String(bodyText).split('\n§§\n');
-  const blocks = [{ type: 'paragraph', text: [{ type: 'bold', text: headText }, headAid, chunks[0] ?? ''] }];
-  for (const c of chunks.slice(1)) blocks.push({ type: 'divider' }, { type: 'paragraph', text: c });
+  const headSegs = [{ type: 'bold', text: headText }, headAid];
+  const blocks = chunkBlocks(chunks[0] ?? '', headSegs);
+  for (const c of chunks.slice(1)) blocks.push({ type: 'divider' }, ...chunkBlocks(c));
   const flatBody = chunks.join('\n──────────\n');
   try {
     await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks } });
   } catch {
     // Static text only — HTML-safe by construction (no user input interpolated).
-    const onboard = `<b>${headText}</b>` + headAid.replace(/&/g, '&amp;').replace(/</g, '&lt;') + flatBody.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    // Escape first, then quote/linkify (so the tags survive).
+    const flatEsc = flatBody.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const onboard = `<b>${headText}</b>` + headAid.replace(/&/g, '&amp;').replace(/</g, '&lt;') + htmlLinked(htmlQuoted(flatEsc));
     try {
       await api.sendMessage({ chat_id: chatId, text: onboard, parse_mode: 'HTML', disable_web_page_preview: true });
     } catch {
@@ -2080,6 +2440,48 @@ async function handle(msg) {
       return;
     }
     await handleAdminGroup(msg, text);
+    return;
+  }
+  // Channel-DM guests (monoforum): redirect card with 1h cooldown.
+  // Must sit BEFORE the private-only gate (guests aren't private DMs).
+  if (MONOFORUM_CHAT && chatId === MONOFORUM_CHAT) {
+    const topicId = (msg.direct_messages_topic && msg.direct_messages_topic.topic_id) || (msg.from && msg.from.id);
+    const nowS = Math.floor(Date.now() / 1000);
+    let row = null;
+    try {
+      row = topicId ? await db.select().from(dmTopics).where(eq(dmTopics.topicId, topicId)).get() : null;
+    } catch (e) { console.error('dm row read failed:', e?.description ?? e?.message ?? e); }
+    try {
+      if (row) {
+        await db.update(dmTopics).set({ lastMsgAt: nowS }).where(eq(dmTopics.topicId, topicId)).run();
+      } else if (topicId) {
+        await db.insert(dmTopics).values({ topicId, userId: msg.from && msg.from.id, lastMsgAt: nowS }).run();
+        row = { wantAdmin: 0, lastCardAt: 0 };
+      }
+    } catch (e) { console.error('dm row write failed:', e?.description ?? e?.message ?? e); }
+    // No group receipt per message — receipts only fire when the guest taps Chat Admin.
+    // Card (re-)sends only when cooldown expired — and never after they tapped Chat Admin.
+    const cooled = row && (nowS - (row.lastCardAt || 0) > DM_COOLDOWN_S);
+    if (topicId && (!row || cooled) && !(row && row.wantAdmin)) {
+      try {
+        const guestName = dmEsc((msg.from && msg.from.first_name) || 'there');
+        const r = await api.sendMessage({
+          chat_id: MONOFORUM_CHAT,
+          direct_messages_topic_id: topicId,
+          parse_mode: 'HTML',
+          text: dmMsg(`👋 Hi ${guestName}\nYou nak hantar confession? Buat terus dengan bot, bukan di sini.\n\n⚠️ Note: Kalau you sambung chat di sini, admin boleh tahu identity you. Nak hide identity? Sila chat di bot\n\nAda soalan? Refer FAQ dulu.\n\n<i>You want to send a confession? Do it directly with the bot, not here.\n\n⚠️ Note: If you continue chatting here, the admin can know your identity. Want to hide your identity? Please chat in the bot\n\nHave a question? Check the FAQ first.</i>`),
+          reply_markup: { inline_keyboard: [[
+            { text: '📩 Send to Bot', url: SEND_TO_BOT_URL },
+            { text: '❓ FAQ', url: FAQ_URL },
+          ], [
+            { text: '💬 Chat Admin', callback_data: 'dm_admin' },
+          ]] },
+        });
+        try {
+          await db.update(dmTopics).set({ lastCardAt: nowS, lastMsgId: r.message_id }).where(eq(dmTopics.topicId, topicId)).run();
+        } catch (e2) { console.error('dm card stamp failed:', e2?.description ?? e2?.message ?? e2); }
+      } catch (e) { console.error('thread reply failed:', e?.description ?? e?.message ?? e); }
+    }
     return;
   }
   // Discussion-group wiring test: replies to auto-forwarded channel posts

@@ -15,7 +15,7 @@ export const POST_COOLDOWN_SEC = 1800; // drip-feed: min gap between channel pos
 export const QUIET_START_UTC_H = 16; // night pause start (16 UTC = 00:00 MYT)
 export const QUIET_END_UTC_H = 23; // night pause end (23 UTC = 07:00 MYT)
 // Safety-trio kill switches (flip + push; no migrate).
-export const MASK_CONTACTS = true; // master mask switch (staging + edits)
+export const MASK_CONTACTS = false; // master mask switch (staging + edits) — OFF per owner: emails + links allowed
 export const MASK_MENTIONS = false; // mask @usernames (off = allowed, owner call)
 export const MASK_PHONES = false; // mask phone numbers (off = allowed, owner call — watch abuse)
 export const TEXT_LIMITS = true; // 5 texts/hour + 20/day rolling (EXEMPT_IDS bypass)
@@ -58,6 +58,12 @@ export const FAQ_SHEET_ID = '1FDYoghlBc46nykSQOXNZeec5hMMQNH9e1Zo49lqgnjo'; // "
 export const FAQ_CSV_URL = `https://docs.google.com/spreadsheets/d/${FAQ_SHEET_ID}/export?format=csv`;
 export const GROUP_LINK_URL = 'https://t.me/unijaconfession/131701'; // group-link ban post (group-link gate notice links here)
 export const FAQ_GATE_SEC = 15; // min pause between FAQ prompt and Dah-semak proceed
+// Channel direct-messages monoforum (found 24 Nov 2026 via getUpdates offset=-1):
+// chat -2071779734656, is_direct_messages=true (t.me/c/1071779734656).
+export const MONOFORUM_CHAT = -2071779734656;
+export const MONOFORUM_LINK = 'https://t.me/c/1071779734656';
+// Redirect card points at this bot's own DM (confess flow lives here).
+export const SEND_TO_BOT_URL = 'https://t.me/unijaconfession_chatbot';
 // Public channel link for the /start button (paste the t.me/... link; empty = rules-only).
 export const CHANNEL_URL = '';
 // Linked discussion group (channel comments live here; 0 = wiring off).

@@ -1,12 +1,12 @@
 import { db, api } from 'sdk';
 import { eq, and, desc, sql } from 'sdk/db';
-import { users, submissions, audit, appeals, pendingIntents, edits, deletes, feedback } from '../schema.js';
+import { users, submissions, audit, appeals, pendingIntents, edits, deletes, feedback, dmTopics } from '../schema.js';
 import { guarded } from '../lib/errors.js';
-import { isAdmin, groupAdmins, lookupAdmin } from '../lib/admins.js';
+import { isAdmin, groupAdmins, lookupAdmin, adminTag } from '../lib/admins.js';
 import { banNotice, warnCounts, whoOf, cardWho, dispAid, channelPostLink, publishToChannel, postDue, queuePos, flushQueue, maskContacts, censorProfanity, kindOf, KIND_TAGS, NO_SERIAL, danaTag, tapAllowed, adminStatsText, astatsRow, oldestPage, tutRow, atutRow, dutyGreens, bumpOut, markDeadByTg, askCatLabel, crownMap, tag } from '../lib/moderation.js';
 import { STR, L } from '../lib/strings.js';
-import { submitConfession, confirmSubmission, confirmFeedback, openChatSession, closeSession, sendStart, sendMenu, chatOpenFor, listPage } from './message.js';
-import { ADMIN_GROUP_ID, INBOX_TOPIC_ID, CHANNEL_ID, ADMIN_IDS, SUPER_ADMIN_ID, isSuper, EXEMPT_IDS, WARN_TIERS, RINGAN_SECOND_BAN_DAYS, SEDERHANA_BAN_DAYS, APPEAL_CONTACT, DRIP_FEED, MASK_CONTACTS, PROFANITY_MASK, LANG, FAQ_URL, FAQ_GATE_SEC, MAP_URL, BUS_URL, TERMS_URL } from '../lib/config.js';
+import { submitConfession, confirmSubmission, confirmFeedback, openChatSession, closeSession, sendStart, sendMenu, chatOpenFor, listPage, titleBits, cardButtons } from './message.js';
+import { ADMIN_GROUP_ID, INBOX_TOPIC_ID, CHANNEL_ID, ADMIN_IDS, SUPER_ADMIN_ID, isSuper, EXEMPT_IDS, WARN_TIERS, RINGAN_SECOND_BAN_DAYS, SEDERHANA_BAN_DAYS, APPEAL_CONTACT, DRIP_FEED, MASK_CONTACTS, PROFANITY_MASK, LANG, FAQ_URL, FAQ_GATE_SEC, MAP_URL, BUS_URL, TERMS_URL, MONOFORUM_CHAT, MONOFORUM_LINK, SEND_TO_BOT_URL } from '../lib/config.js';
 
 // Confession cards: accept / warn / ban / undo — all keyed by submission #C,
 // never raw tg_id (plan: anonymity model).
@@ -101,7 +101,7 @@ async function finishReject(query, adminId, id, reasonKey) {
       try {
         if (sub.userMessageId) await api.setMessageReaction({ chat_id: u.tgId, message_id: sub.userMessageId, reaction: [{ type: 'emoji', emoji: '👎' }] });
       } catch {}
-      await verdictDM(u.tgId, sub.userMessageId, body ? `❌ ${body}` : L(u).rejectUser(id));
+      await verdictDM(u.tgId, sub.userMessageId, `${body ? `❌ ${body}` : L(u).rejectUser(id)}\n${await adminTag(adminId).catch(() => '— Admin')}`);
       await bumpOut();
     }
   } catch {}
@@ -122,22 +122,23 @@ async function verdictDM(tgId, userMsgId, text) {
 // Reason pickers with tier labels (single source — reused by Back buttons).
 function warnReasonMarkup(id) {
   return { inline_keyboard: [
+    [{ text: 'Flood · ringan', callback_data: `warnreason:${id}:flood` }, { text: 'Other · ringan', callback_data: `warnreason:${id}:other` }],
     [{ text: 'Spam · sederhana', callback_data: `warnreason:${id}:spam` }, { text: 'Abuse · sederhana', callback_data: `warnreason:${id}:abuse` }],
     [{ text: 'NSFW · berat', callback_data: `warnreason:${id}:nsfw` }, { text: 'Scam · berat', callback_data: `warnreason:${id}:scam` }],
-    [{ text: 'Flood · ringan', callback_data: `warnreason:${id}:flood` }, { text: 'Other · ringan', callback_data: `warnreason:${id}:other` }],
     [{ text: '‹ Back', callback_data: `back:${id}` }],
   ] };
 }
 
 function banReasonMarkup(id, dur) {
   return { inline_keyboard: [[
+    { text: 'Flood · ringan', callback_data: `banreason:${id}:${dur}:flood` },
+    { text: 'Other · ringan', callback_data: `banreason:${id}:${dur}:other` },
+  ], [
     { text: 'Spam · sederhana', callback_data: `banreason:${id}:${dur}:spam` },
     { text: 'Abuse · sederhana', callback_data: `banreason:${id}:${dur}:abuse` },
-    { text: 'NSFW · berat', callback_data: `banreason:${id}:${dur}:nsfw` },
   ], [
-    { text: 'Flood · ringan', callback_data: `banreason:${id}:${dur}:flood` },
+    { text: 'NSFW · berat', callback_data: `banreason:${id}:${dur}:nsfw` },
     { text: 'Scam · berat', callback_data: `banreason:${id}:${dur}:scam` },
-    { text: 'Other · ringan', callback_data: `banreason:${id}:${dur}:other` },
   ], [
     { text: '‹ Back', callback_data: `banback:${id}` },
   ]] };
@@ -464,7 +465,8 @@ async function handle(query) {
     await db.update(submissions).set({ kind, isQuestion: kind === 'question' ? 1 : 0 }).where(eq(submissions.id, id)).run();
     sub.kind = kind;
     sub.isQuestion = kind === 'question' ? 1 : 0;
-    const newLabel = `${t.actionLead} ${t.preview(id, kind)}:${t.kindNote(KIND_TAGS[kind])}`;
+    const tb = titleBits(t, sub, kind);
+    const newLabel = `${t.actionLead} ${tb.text}:${t.kindNote(KIND_TAGS[kind])}`;
     const newRow = { inline_keyboard: [[
       { text: `${t.confirmWord} (${KIND_TAGS[kind]})`, callback_data: `confirm_${id}` },
       { text: t.cancelBtn, callback_data: `cancelconf_${id}` },
@@ -481,7 +483,7 @@ async function handle(query) {
       // so nothing else goes stale).
       try { await api.deleteMessage({ chat_id: query.message.chat.id, message_id: query.message.message_id }); } catch {}
       try {
-        await api.sendMessage({ chat_id: query.message.chat.id, text: newLabel.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(t.preview(id, kind), `<b>${t.preview(id, kind)}</b>`), parse_mode: 'HTML', reply_markup: newRow });
+        await api.sendMessage({ chat_id: query.message.chat.id, text: `${t.actionLead} ${tb.html}:${t.kindNote(KIND_TAGS[kind])}`, parse_mode: 'HTML', reply_markup: newRow });
       } catch {}
     }
     await api.answerCallbackQuery({ callback_query_id: query.id, text: t.convertToast(KIND_TAGS[kind]) });
@@ -959,6 +961,65 @@ async function handle(query) {
     return;
   }
 
+  // Channel-DM Chat Admin tap (ported from the trial): guest-side, so it sits
+  // BEFORE the admin gate. Strips the button, receipts to the admin group
+  // General, acks in-thread (offline-hours note 12–7am MYT).
+  if (data === 'dm_admin') {
+    const DM_HEAD = 'ᴮᴼᵀ ᴬᵁᵀᴼᴹᴬᵀᴱᴰ ᴹᴱˢˢᴬᴳᴱ';
+    const dmsg = query.message || {};
+    const topicId = (dmsg.direct_messages_topic && dmsg.direct_messages_topic.topic_id) || null;
+    const mytH = new Date(Date.now() + 8 * 3600 * 1000).getUTCHours();
+    const off = (mytH >= 0 && mytH < 7)
+      ? `\n\n🌙 Luar waktu admin (12–7 pagi) — admin balas pagi nanti.\n<i>🌙 Outside admin hours (12–7am) — admins reply in the morning.</i>`
+      : '';
+    try {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Noted — an admin will reply here.' });
+    } catch (e) { /* ignore */ }
+    // Drop only the Chat Admin button; Send to Bot + FAQ stay.
+    try {
+      await api.editMessageReplyMarkup({
+        chat_id: dmsg.chat.id,
+        message_id: dmsg.message_id,
+        reply_markup: { inline_keyboard: [[
+          { text: '📩 Send to Bot', url: SEND_TO_BOT_URL },
+          { text: '❓ FAQ', url: FAQ_URL },
+        ]] },
+      });
+    } catch (e) { console.error('dm strip failed:', e?.description ?? e?.message ?? e); }
+    if (topicId) {
+      try {
+        const row = await db.select().from(dmTopics).where(eq(dmTopics.topicId, topicId)).get();
+        if (row) {
+          await db.update(dmTopics).set({ wantAdmin: 1 }).where(eq(dmTopics.topicId, topicId)).run();
+        } else {
+          await db.insert(dmTopics).values({ topicId, userId: (query.from && query.from.id) || null, wantAdmin: 1 }).run();
+        }
+      } catch (e) { console.error('dm wantAdmin stamp failed:', e?.description ?? e?.message ?? e); }
+    }
+    const qf = query.from || {};
+    const who = `${qf.id || '?'}${qf.first_name ? ' ' + qf.first_name : ''}${qf.username ? ' @' + qf.username : ''}`;
+    try {
+      await api.sendMessage({
+        chat_id: ADMIN_GROUP_ID, ...(INBOX_TOPIC_ID === 1 ? {} : { message_thread_id: INBOX_TOPIC_ID }),
+        text: `🙋 DM guest wants admin chat\ntopic: ${topicId ? `${MONOFORUM_LINK}/${(dmsg && dmsg.message_id) || ''}` : '(unknown)'}\nby user: ${who}`,
+      });
+    } catch (e) { console.error('receipt failed:', e?.description ?? e?.message ?? e); }
+    if (topicId) {
+      try {
+        const r = await api.sendMessage({
+          chat_id: dmsg.chat.id,
+          direct_messages_topic_id: topicId,
+          parse_mode: 'HTML',
+          text: `${DM_HEAD}\n\n✅ Noted — you want to chat with an admin.\nPlease write your message here, an admin will reply soon.${off}\n\n⚠️ Note: Kalau you sambung chat di sini, admin boleh tahu identity you. Nak hide identity? Sila chat di bot\n\n<i>⚠️ Note: If you continue chatting here, the admin can know your identity. Want to hide your identity? Please chat in the bot</i>`,
+        });
+        try {
+          await db.update(dmTopics).set({ lastMsgId: r.message_id }).where(eq(dmTopics.topicId, topicId)).run();
+        } catch (e2) { /* stamp best-effort */ }
+      } catch (e) { console.error('dm ack failed:', e?.description ?? e?.message ?? e); }
+    }
+    return;
+  }
+
   if (!(await isAdmin(adminId))) {
     await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Not for you.' });
     return;
@@ -1158,14 +1219,7 @@ async function handle(query) {
         await db.insert(audit).values({ adminId, action: 'queue', targetUserId: sub.userId, reason: `#C${id}` }).run().catch(() => {});
         const pos = await queuePos(id).catch(() => 1);
         const when = due.quiet ? 'night pause — posts resume ~7am MYT' : `~${due.waitMin ?? '?'} min`;
-        await editCard(query, `⏳ Queued — #${pos} (${when})`, { inline_keyboard: [[
-          { text: '✅ Accept', callback_data: `accept:${id}` },
-        ], [
-          { text: '❌ Reject', callback_data: `reject:${id}` },
-          { text: '⚠️ Warn', callback_data: `warn:${id}` },
-        ], [
-          { text: '⛔ BAN', callback_data: `ban:${id}` },
-        ]] });
+        await editCard(query, `⏳ Queued — #${pos} (${when})`, cardButtons(id));
         await api.answerCallbackQuery({ callback_query_id: query.id, text: `Queued #C${id} (#${pos}).` });
         try {
           if (userRow) await verdictDM(userRow.tgId, sub.userMessageId, t.queuedHead(id, pos, when));
@@ -1221,14 +1275,7 @@ async function handle(query) {
     }
     await db.update(submissions).set({ status: 'approved-undone' }).where(eq(submissions.id, id)).run();
     await db.insert(audit).values({ adminId, action: 'undo', targetUserId: sub.userId, reason: `#C${id}` }).run();
-    await editCard(query, '↩️ Undone', { inline_keyboard: [[
-      { text: '✅ Accept', callback_data: `accept:${id}` },
-    ], [
-      { text: '❌ Reject', callback_data: `reject:${id}` },
-      { text: '⚠️ Warn', callback_data: `warn:${id}` },
-    ], [
-      { text: '⛔ BAN', callback_data: `ban:${id}` },
-    ]] });
+    await editCard(query, '↩️ Undone', cardButtons(id));
     await api.answerCallbackQuery({ callback_query_id: query.id, text: ok ? `Undone #C${id}.` : 'Delete failed — remove manually.' });
     try {
       const u = await db.select().from(users).where(eq(users.id, sub.userId)).get();
@@ -1238,6 +1285,29 @@ async function handle(query) {
   }
 
   // ---- Warn → reason picker → apply ----
+  // ---- Mod menu (merged Warn/Ban): one deliberate tap selects the action,
+  // ‹ Back restores the card buttons. Downstream warn:/ban: flows untouched.
+  if (data.startsWith('mod:')) {
+    const id = cid(data.slice(4));
+    const sub = await db.select().from(submissions).where(eq(submissions.id, id)).get().catch(() => null);
+    if (!sub || (sub.status !== 'pending' && sub.status !== 'warned' && sub.status !== 'approved-undone' && sub.status !== 'queued')) {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Already handled — see card.' });
+      return;
+    }
+    try {
+      await api.editMessageReplyMarkup({
+        chat_id: query.message.chat.id, message_id: query.message.message_id,
+        reply_markup: { inline_keyboard: [[
+          { text: '⚠️ Warn', callback_data: `warn:${id}` },
+          { text: '⛔ Ban', callback_data: `ban:${id}` },
+        ], [
+          { text: '‹ Back', callback_data: `back:${id}` },
+        ]] },
+      });
+    } catch {}
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Choose action.' });
+    return;
+  }
   if (data.startsWith('warn:') && !data.startsWith('warnreason:')) {
     const id = data.slice(5);
     try {
@@ -1312,7 +1382,7 @@ async function handle(query) {
       await editCard(query, `🚫 Banned forever (${key} · berat)`, { inline_keyboard: [] });
       await api.answerCallbackQuery({ callback_query_id: query.id, text: `Banned forever (${key}).` });
       try {
-        if (u) { await verdictDM(u.tgId, sub.userMessageId, `You have been banned forever. Goodbye.\nReason: ${key} (berat)\nNot appealable per channel rules.`); await bumpOut(); }
+        if (u) { await verdictDM(u.tgId, sub.userMessageId, `You have been banned forever. Goodbye.\nReason: ${key} (berat)\nNot appealable per channel rules.\n${await adminTag(adminId).catch(() => '— Admin')}`); await bumpOut(); }
       } catch {}
       return;
     }
@@ -1362,7 +1432,7 @@ async function handle(query) {
         try {
           if (sub.userMessageId) await api.setMessageReaction({ chat_id: u.tgId, message_id: sub.userMessageId, reaction: [{ type: 'emoji', emoji: '⚠️' }] });
         } catch {}
-        await verdictDM(u.tgId, sub.userMessageId, dm); await bumpOut();
+        await verdictDM(u.tgId, sub.userMessageId, `${dm}\n${await adminTag(adminId).catch(() => '— Admin')}`); await bumpOut();
       }
     } catch {}
     return;
@@ -1396,14 +1466,7 @@ async function handle(query) {
     try {
       await api.editMessageReplyMarkup({
         chat_id: query.message.chat.id, message_id: query.message.message_id,
-        reply_markup: { inline_keyboard: [[
-          { text: '✅ Accept', callback_data: `accept:${id}` },
-        ], [
-          { text: '❌ Reject', callback_data: `reject:${id}` },
-          { text: '⚠️ Warn', callback_data: `warn:${id}` },
-        ], [
-          { text: '⛔ BAN', callback_data: `ban:${id}` },
-        ]] },
+        reply_markup: cardButtons(id),
       });
     } catch {}
     await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Back.' });
@@ -1495,7 +1558,7 @@ async function handle(query) {
       await api.sendMessage({ chat_id: ADMIN_GROUP_ID, ...(threadId ? { message_thread_id: threadId } : {}), text: `#C${id} → banned ${u ? await cardWho(u) : ''} ${fmtUntil(until)} — ${key}` });
     } catch {}
     try {
-      if (u) { await verdictDM(u.tgId, sub.userMessageId, banNotice(until, key, appealable)); await bumpOut(); }
+      if (u) { await verdictDM(u.tgId, sub.userMessageId, `${banNotice(until, key, appealable)}\n${await adminTag(adminId).catch(() => '— Admin')}`); await bumpOut(); }
     } catch {}
     return;
   }
@@ -1539,9 +1602,10 @@ async function handle(query) {
     return;
   }
   if (data.startsWith('rejcustom:')) {
-    await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Reply to the card with /msg <reason>.' });
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Reply to the card with /reject <reason>.' });
     try {
-      await api.sendMessage({ chat_id: query.message.chat.id, text: '✍️ Reply to this card with /msg <reason> — your text goes to the author as a DM.' });
+      // Threaded under the card so the guide never drifts from its card.
+      await api.sendMessage({ chat_id: query.message.chat.id, text: '✍️ Reply to card above with /reject <reason> — your text goes to the author as a DM.', ...(query.message?.message_id ? { reply_parameters: { message_id: query.message.message_id } } : {}) });
     } catch {}
     return;
   }

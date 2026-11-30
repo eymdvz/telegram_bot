@@ -264,6 +264,34 @@ export const parts = table('parts', {
   created: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
 });
 
+// One row per channel-DM topic (topic id = guest user id).
+// Drives the redirect-card cooldown: card re-sends only when expired.
+// (Ported from TESTING-ROBOT trial 24 Nov 2026 — live: unijaconfession monoforum.)
+export const dmTopics = table('dm_topics', {
+  topicId: integer('topic_id').primaryKey(), // guest user id
+  userId: integer('user_id'),
+  wantAdmin: integer('want_admin').notNull().default(0), // tapped 💬 Chat Admin
+  lastCardAt: integer('last_card_at').notNull().default(0), // unix sec
+  lastMsgAt: integer('last_msg_at').notNull().default(0), // unix sec
+  lastMsgId: integer('last_msg_id').notNull().default(0), // bot's latest message in the topic (for links)
+  created: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+});
+
+// Admin ID codes: stable tg id → 3-digit code (001…) + personal channel.
+// Assigned once (sync/set via /admincode), never shifts on roster changes.
+// Owner is always 000. Wall shows "🔰 <code> <@channel> - <@user>";
+// user DMs sign "— Admin <code>". Raw tg ids never leave the group.
+export const adminCodes = table('admin_codes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tgId: integer('tg_id').notNull().unique(),
+  code: text('code').notNull(),
+  channel: text('channel'),
+  name: text('name'),
+  created: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+}, (t) => ({
+  codeIdx: uniqueIndex('uidx_admin_codes_code').on(t.code),
+}));
+
 // Admin actions audit (ban/unban/close/note/broadcast).
 export const audit = table('audit', {
   id: integer('id').primaryKey({ autoIncrement: true }),
