@@ -177,37 +177,40 @@ export function previewActionText(T, subId, k, aNotes) {
 }
 export function previewActionRow(T, subId, k, intent) {
   return { inline_keyboard: [[
-    { text: T.confirmBtn, callback_data: `confirm_${subId}` },
-    { text: T.cancelBtn, callback_data: `cancelconf_${subId}` },
-  ], ...(k === 'confession' ? [
-    [{ text: T.kindSep, callback_data: 'noop_kind' }],
-    [
-    { text: '❓ Question', callback_data: `convert_${subId}_question` },
-    { text: '🔍 Lost', callback_data: `convert_${subId}_lost` },
-    { text: '📦 Found', callback_data: `convert_${subId}_found` },
+    { text: T.confirmBtn, callback_data: `confirm_${subId}`, style: 'success' },
+    { text: T.cancelBtn, callback_data: `cancelconf_${subId}`, style: 'danger' },
+  ], ...(k === 'confession' ? [[
+    { text: T.btnMore, callback_data: `convmore_${subId}`, style: 'primary' },
   ]] : []),
-  ...(intent === 'chat' ? [[{ text: '💬 Chat dengan admin', callback_data: 'go_chat' }]] : [])] };
+  ...(intent === 'chat' ? [[{ text: '💬 Chat dengan admin', callback_data: 'go_chat', style: 'primary' }]] : [])] };
 }
 
-// Rich action blocks (green/red Confirm row + convert table). Staging sends
-// these first and falls back to previewActionRow; rebuilds do the same.
-export function previewRichAction(T, subId, k, intent) {
-  return [
-    { type: 'buttons', align: 'center', buttons: [
-      { text: T.confirmBtn, callback_data: `confirm_${subId}`, style: 'success' },
-      { text: T.cancelBtn, callback_data: `cancelconf_${subId}`, style: 'danger' },
-    ] },
-    ...(k === 'confession' ? [
-      { type: 'divider' },
-      { type: 'table', is_bordered: false, cells: [[{ text: T.kindHint, align: 'center', valign: 'middle' }]] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: '❓ Question', callback_data: `convert_${subId}_question` },
-        { text: '🔍 Lost', callback_data: `convert_${subId}_lost` },
-        { text: '📦 Found', callback_data: `convert_${subId}_found` },
-      ] },
-    ] : []),
-    ...(intent === 'chat' ? [{ type: 'buttons', align: 'center', buttons: [{ text: '💬 Chat dengan admin', callback_data: 'go_chat' }] }] : []),
-  ];
+// Convert page opened in place from the preview (all supported kinds).
+export function convertGrid(T, subId) {
+  return { inline_keyboard: [
+    [
+      { text: '❓ Question', callback_data: `convert_${subId}_question`, style: 'primary' },
+      { text: '🔍 Lost', callback_data: `convert_${subId}_lost`, style: 'primary' },
+      { text: '📦 Found', callback_data: `convert_${subId}_found`, style: 'primary' },
+    ],
+    [
+      { text: '💰 Dana', callback_data: `convert_${subId}_dana`, style: 'primary' },
+      { text: '💡 Suggest', callback_data: `convert_${subId}_suggest`, style: 'primary' },
+      { text: '📣 Info', callback_data: `convert_${subId}_info`, style: 'primary' },
+    ],
+    [{ text: T.askBack, callback_data: `convback_${subId}` }],
+  ] };
+}
+
+// Dana needs its sub-type before converting (#cariandana vs #dermakilat).
+export function danaSubGrid(T, subId) {
+  return { inline_keyboard: [
+    [
+      { text: '📚 Dana Program', callback_data: `convert_${subId}_dana_program`, style: 'primary' },
+      { text: '⚡ Derma Kilat', callback_data: `convert_${subId}_dana_kilat`, style: 'primary' },
+    ],
+    [{ text: T.askBack, callback_data: `convmore_${subId}` }],
+  ] };
 }
 
 async function postCard(threadMsgId, sub, who, kindLabel, stripped, tag = null) {
@@ -589,9 +592,8 @@ export async function submitConfession({ from, chatId, messageId, content, strip
     : 0;
   const aNotes = `${maskNote}${qNote}${intentNote}${midNite ? `\n${T.midnight}` : ''}${adHit ? `\n${T.adNudge}` : ''}${curseHit ? T.curseNote : ''}${content.kind === 'poll' ? T.pollNote : ''}${(from.id === SUPER_ADMIN_ID && await debugOn().catch(() => false)) ? `\n⚙️ #C${sub.id} · u${u.id} · ${k} · unconfirmed` : ''}`;
   let previewId = null;
-  // Action message owns every button (always editable: plain fallback; rich
-  // attempt carries the green/red styles).
-  const richAction = previewRichAction(T, sub.id, k, intent);
+  // Action message owns every button (plain send, so the keyboard stays
+  // editable via editMessageReplyMarkup; colors come from button `style`).
   try {
     let pvN = 2; // content bubble + action bubble (3 when long captions split)
     if (content.kind === 'text') {
@@ -649,22 +651,16 @@ export async function submitConfession({ from, chatId, messageId, content, strip
         previewId = m?.message_id ?? null;
       }
     }
-    const actionSegs = [T.actionLead + ' ', { type: 'bold', text: aTitle }, ':' + aNotes];
     const actionHtml = `${T.actionLead} <b>${aTitle}</b>:${aNotes}`;
     let actionId = null;
     const threadToPreview = previewId ? { reply_parameters: { message_id: previewId } } : {};
     try {
-      const am = await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks: [{ type: 'paragraph', text: actionSegs }, ...richAction] }, ...threadToPreview });
+      const am = await api.sendMessage({ chat_id: chatId, text: actionHtml, parse_mode: 'HTML', reply_markup: buttons, ...threadToPreview });
       actionId = am?.message_id ?? null;
     } catch {
-      try {
-        const am = await api.sendMessage({ chat_id: chatId, text: actionHtml, parse_mode: 'HTML', reply_markup: buttons, ...threadToPreview });
-        actionId = am?.message_id ?? null;
-      } catch {
-        // Threaded sends unsupported — unthreaded, unstyled, still functional.
-        const am = await api.sendMessage({ chat_id: chatId, text: actionHtml.replace(/<[^>]+>/g, ''), reply_markup: buttons });
-        actionId = am?.message_id ?? null;
-      }
+      // Threaded sends unsupported — unthreaded, unstyled, still functional.
+      const am = await api.sendMessage({ chat_id: chatId, text: actionHtml.replace(/<[^>]+>/g, ''), reply_markup: buttons });
+      actionId = am?.message_id ?? null;
     }
     await db.update(submissions).set({ previewMsgId: previewId, actionMsgId: actionId }).where(eq(submissions.id, sub.id)).run().catch(() => {});
     await bumpOut(pvN);
@@ -809,28 +805,35 @@ export async function confirmSubmission(subId, confirmerTgId) {
     const kk = kConf ?? 'confession';
     const midNite = await midnightActive().catch(() => false); // recomputed: clock may have flipped since staging
     const ackText = T.ackHead[kk] + '\n\n' + T.ackWarn + (midNite ? `\n\n${T.midnight}` : '') + `\n\n${T.refLine(sub.id)}` + ((u.tgId === SUPER_ADMIN_ID && await debugOn().catch(() => false)) ? `\n⚙️ #C${subId} · u${u.id} · ${kk} · pending` : '');
+    // Rich ack: short head + warnings folded into <details>. Plain fallback
+    // keeps the one-line warning when rich is unavailable.
+    const ackHtml = String(T.ackHead[kk]).split('\n').join('<br/>') + '<br/><br/>' + T.ackDetails + (midNite ? `<br/><br/>${T.midnight}` : '') + `<br/><br/>${T.refLine(sub.id)}`;
     // Threaded under the user's original message; plain fallback if it's gone.
     // Total failure is DM-visible (never silent — lesson 32).
     // The ack id is stored (ackMsgId) so reply-to-ack gets the short guide.
     let ackId = null;
     try {
-      const am = await api.sendMessage({ chat_id: u.tgId, text: await tag(`ackHead.${kk}`, ackText), ...(sub.userMessageId ? { reply_parameters: { message_id: sub.userMessageId } } : {}) });
+      const am = await api.sendRichMessage({ chat_id: u.tgId, rich_message: { html: ackHtml }, reply_markup: ackMenu(T), ...(sub.userMessageId ? { reply_parameters: { message_id: sub.userMessageId } } : {}) });
       ackId = am?.message_id ?? null;
     } catch {
       try {
-        const am = await api.sendMessage({ chat_id: u.tgId, text: await tag(`ackHead.${kk}`, ackText) });
+        const am = await api.sendMessage({ chat_id: u.tgId, text: await tag(`ackHead.${kk}`, ackText), reply_markup: ackMenu(T), ...(sub.userMessageId ? { reply_parameters: { message_id: sub.userMessageId } } : {}) });
         ackId = am?.message_id ?? null;
       } catch {
         try {
-          const am = await api.sendMessage({ chat_id: u.tgId, text: T.sentToAdmins(sub.id) });
+          const am = await api.sendMessage({ chat_id: u.tgId, text: await tag(`ackHead.${kk}`, ackText), reply_markup: ackMenu(T) });
           ackId = am?.message_id ?? null;
-        } catch {}
+        } catch {
+          try {
+            const am = await api.sendMessage({ chat_id: u.tgId, text: T.sentToAdmins(sub.id) });
+            ackId = am?.message_id ?? null;
+          } catch {}
+        }
       }
     }
     if (ackId) await db.update(submissions).set({ ackMsgId: ackId }).where(eq(submissions.id, subId)).run().catch(() => {});
     await bumpOut();
   } catch {}
-  await sendMenu(u.tgId, T).catch(() => {});
   return { sub, error: null };
 }
 
@@ -953,12 +956,11 @@ export async function confirmFeedback(fbId, confirmerTgId) {
     return { fb: null, error: 'Hantar gagal.' };
   }
   try {
-    await api.sendMessage({ chat_id: u.tgId, text: T.feedbackAck(fbId), ...(fb.userMessageId ? { reply_parameters: { message_id: fb.userMessageId } } : {}) });
+    await api.sendMessage({ chat_id: u.tgId, text: T.feedbackAck(fbId), reply_markup: ackMenu(T), ...(fb.userMessageId ? { reply_parameters: { message_id: fb.userMessageId } } : {}) });
   } catch {
-    try { await api.sendMessage({ chat_id: u.tgId, text: T.feedbackAck(fbId) }); } catch {}
+    try { await api.sendMessage({ chat_id: u.tgId, text: T.feedbackAck(fbId), reply_markup: ackMenu(T) }); } catch {}
   }
   await bumpOut();
-  await sendMenu(u.tgId, T).catch(() => {});
   return { fb, error: null };
 }
 
@@ -1960,66 +1962,46 @@ async function sendLangPicker(chatId) {
 }
 
 // Shared button grid (/start + compact menu) — single source so they can't drift.
-// Layout: confession → ask/LF → iklan/event/dana → divider → chat/channel/rules
-// → help/tutorial. The inline shape uses a noop separator row (rich divider).
-function startGrid(T) {
-  return {
-    rich: [
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnSend, callback_data: 'send_conf' },
-      ] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnAsk, callback_data: 'ask_q' },
-        { text: T.btnLF, callback_data: 'lostfound' },
-      ] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnIklan, callback_data: 'iklan_info' },
-        { text: T.btnEvent, callback_data: 'event_info' },
-        { text: T.btnDana, callback_data: 'dana_new' },
-      ] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnSuggest, callback_data: 'suggest_new' },
-        { text: T.btnInfo, callback_data: 'info_new' },
-      ] },
-      { type: 'divider' },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnChat, callback_data: 'go_chat' },
-        ...(CHANNEL_URL ? [{ text: '📢 Channel', url: CHANNEL_URL }] : []),
-        { text: T.btnRules, url: TERMS_URL },
-      ] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnHelp, callback_data: 'grid_help' },
-        { text: T.btnTut, callback_data: 'grid_tut' },
-      ] },
-      { type: 'buttons', align: 'center', buttons: [
-        { text: T.btnFeedback, callback_data: 'feedback_new' },
-      ] },
-    ],
-    markup: { inline_keyboard: [[
-      { text: T.btnSend, callback_data: 'send_conf' },
-    ], [
-      { text: T.btnAsk, callback_data: 'ask_q' },
-      { text: T.btnLF, callback_data: 'lostfound' },
-    ], [
-      { text: T.btnIklan, callback_data: 'iklan_info' },
-      { text: T.btnEvent, callback_data: 'event_info' },
-      { text: T.btnDana, callback_data: 'dana_new' },
-    ], [
-      { text: T.btnSuggest, callback_data: 'suggest_new' },
-      { text: T.btnInfo, callback_data: 'info_new' },
-    ], [
-      { text: '────────', callback_data: 'menu_noop' },
-    ], [
-      { text: T.btnChat, callback_data: 'go_chat' },
+export function startGrid(T) {
+  // Native inline keyboard only: rich tg-button rows can render flat/text-like
+  // ("that's not a button"). Rich stays for text formatting + styled actions.
+  // Main menu is two rows; everything else lives on in-place sub-pages.
+  return { inline_keyboard: [[
+    { text: T.btnSend, callback_data: 'send_conf', style: 'success' },
+    { text: T.btnMore, callback_data: 'grid_more', style: 'primary' },
+  ], [
+    { text: T.btnChat, callback_data: 'go_chat', style: 'primary' },
+    { text: T.btnBotInfo, callback_data: 'grid_info', style: 'primary' },
+  ]] };
+}
+
+// Sub-pages of the main menu (edited in place by callback_query).
+export function moreGrid(T) {
+  return { inline_keyboard: [
+    [{ text: T.btnAsk, callback_data: 'ask_q', style: 'primary' }, { text: T.btnLF, callback_data: 'lostfound', style: 'primary' }],
+    [{ text: T.btnIklan, callback_data: 'iklan_info', style: 'primary' }, { text: T.btnEvent, callback_data: 'event_info', style: 'primary' }, { text: T.btnDana, callback_data: 'dana_new', style: 'primary' }],
+    [{ text: T.btnSuggest, callback_data: 'suggest_new', style: 'primary' }, { text: T.btnInfo, callback_data: 'info_new', style: 'primary' }],
+    [{ text: T.askBack, callback_data: 'grid_back' }],
+  ] };
+}
+
+export function infoGrid(T) {
+  return { inline_keyboard: [
+    [
       ...(CHANNEL_URL ? [{ text: '📢 Channel', url: CHANNEL_URL }] : []),
       { text: T.btnRules, url: TERMS_URL },
-    ], [
-      { text: T.btnHelp, callback_data: 'grid_help' },
-      { text: T.btnTut, callback_data: 'grid_tut' },
-    ], [
-      { text: T.btnFeedback, callback_data: 'feedback_new' },
-    ]] },
-  };
+    ],
+    [{ text: T.btnHelp, callback_data: 'grid_help', style: 'primary' }, { text: T.btnTut, callback_data: 'grid_tut', style: 'primary' }, { text: T.btnFeedback, callback_data: 'feedback_new', style: 'primary' }],
+    [{ text: T.askBack, callback_data: 'grid_back' }],
+  ] };
+}
+
+// Two primary actions ride every ack (replaces the old follow-up menu bubble).
+export function ackMenu(T) {
+  return { inline_keyboard: [[
+    { text: T.btnSend, callback_data: 'send_conf', style: 'success' },
+    { text: T.btnMore, callback_data: 'grid_more', style: 'primary' },
+  ]] };
 }
 
 // Uniform cancel ending: notice text, then the menu bubble. All Batal and
@@ -2029,53 +2011,36 @@ export async function cancelEnd(chatId, T, text) {
   await sendMenu(chatId, T).catch(() => {});
 }
 
-// Compact menu (header + grid) — sent after Cancel. Header rides a
-// single centered table cell (paragraphs render left-aligned). opts.silent
-// pings less (used for the /start follow-up bubble).
+// Compact menu (header + native grid) — sent after Cancel. opts.silent pings
+// less (used for the /start follow-up bubble).
 export async function sendMenu(chatId, T, opts = {}) {
-  const g = startGrid(T);
   const quiet = opts.silent ? { disable_notification: true } : {};
-  try {
-    await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks: [{ type: 'table', is_bordered: false, cells: [[{ text: T.menuHead, align: 'center', valign: 'middle' }]] }, ...g.rich] }, ...quiet });
-  } catch {
-    await api.sendMessage({ chat_id: chatId, text: T.menuHead, reply_markup: g.markup, ...quiet }).catch(() => {});
-  }
+  await api.sendMessage({ chat_id: chatId, text: T.menuHead, reply_markup: startGrid(T), ...quiet }).catch(() => {});
 }
 
 // Onboarding sender (locale passed in — first-run picker and /changelanguage
-// choose it, /start reuses the saved one). Split bubbles: onboarding text
-// first, menu second (silent) — same menu both shapes see everywhere.
+// choose it, /start reuses the saved one). Collapsible rich-HTML welcome
+// (numbered sections as <details>) + silent menu bubble; short plain
+// fallback when rich is unavailable.
 export async function sendStart(chatId, from, T) {
   const safeName = (from.first_name || from.username || 'kawan').replace(/[<>&]/g, '').slice(0, 40);
   const headText = T.startHead(safeName);
   // Own UID under the greeting (DM-only, zero leak; lazy-assigns if missing).
   const uRow = await db.select().from(users).where(eq(users.tgId, from.id)).get().catch(() => null);
   const ownAid = uRow ? await dispAid(uRow).catch(() => null) : null;
-  const headAid = uRow?.alias ? (ownAid ? `\n${T.myCuid(ownAid)}` : '') : (ownAid ? `\n${T.myAid(ownAid)}` : '');
-  const bodyText = T.startBody({
-    limits: T.limitsLine({ media: DAILY_MEDIA_LIMIT, texts: TEXT_LIMITS ? TEXT_HOURLY_LIMIT : 0 }),
-    mask: MASK_CONTACTS ? T.maskLine : '',
-  });
-  // Split bubbles: onboarding text first, menu second (silent).
-  // `\n§§\n` markers in the body become real dividers (rich) or ─── lines.
-  const chunks = String(bodyText).split('\n§§\n');
-  const blocks = [{ type: 'paragraph', text: [{ type: 'bold', text: headText }, headAid, chunks[0] ?? ''] }];
-  for (const c of chunks.slice(1)) blocks.push({ type: 'divider' }, { type: 'paragraph', text: c });
-  const flatBody = chunks.join('\n──────────\n');
+  const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const idLine = uRow?.alias ? (ownAid ? T.myCuid(ownAid) : '') : (ownAid ? T.myAid(ownAid) : '');
+  // Blank line, then the id line, then the explanation as a quote.
+  const headAid = idLine ? `<br/><br/>${esc(idLine)}<blockquote>${esc(T.myIdNote)}</blockquote>` : '';
+  const headAidPlain = idLine ? `\n\n${idLine}\n${T.myIdNote}` : '';
+  const limits = T.limitsLine({ media: DAILY_MEDIA_LIMIT, texts: TEXT_LIMITS ? TEXT_HOURLY_LIMIT : 0 });
   try {
-    await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks } });
+    await api.sendRichMessage({ chat_id: chatId, rich_message: { html: `<b>${esc(headText)}</b>${headAid}${T.startHtml({ limits, mask: MASK_CONTACTS ? T.maskLine : '' })}` } });
   } catch {
-    // Static text only — HTML-safe by construction (no user input interpolated).
-    const onboard = `<b>${headText}</b>` + headAid.replace(/&/g, '&amp;').replace(/</g, '&lt;') + flatBody.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    try {
-      await api.sendMessage({ chat_id: chatId, text: onboard, parse_mode: 'HTML', disable_web_page_preview: true });
-    } catch {
-      await api.sendMessage({ chat_id: chatId, text: onboard.replace(/<[^>]+>/g, ''), disable_web_page_preview: true });
-    }
+    await api.sendMessage({ chat_id: chatId, text: `${headText}${headAidPlain}${T.startShort({ limits })}`, disable_web_page_preview: true }).catch(() => {});
   }
   await sendMenu(chatId, T, { silent: true }).catch(() => {});
 }
-
 // pending_intents state → draft name key (arm-switch notices; mirrors callback).
 const ARM_STATE_KIND = { awaiting_reply: 'reply', awaiting_question: 'question', awaiting_faq: 'question', awaiting_lost: 'lost', awaiting_found: 'found', awaiting_dana: 'dana', awaiting_suggest: 'suggest', awaiting_info: 'info', awaiting_feedback: 'feedback' };
 

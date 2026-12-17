@@ -236,4 +236,9 @@ export const CHANGELOG = [
     ms: 'Tutup tutorial + halaman tutorial berfungsi dalam group (stateless sahaja; selebihnya kekal DM).',
     en: 'Tutorial close + pages work in groups (stateless only; everything else stays DM-locked).',
   },
+  {
+    v: '1.9.0 161226', date: '16 Dec 2026',
+    ms: 'Menu lebih ringkas (2 peringkat) dengan butang berwarna, tukar jenis mesej sebelum hantar (Soalan/Hilang/Jumpa/Dana/Suggest/Info), dan semua teks notis dipendekkan.',
+    en: 'Shorter two-level menu with colored buttons, switch the message kind before sending (Question/Lost/Found/Fund/Suggest/Info), and all notice copy shortened.',
+  },
 ];

@@ -5,7 +5,7 @@ import { guarded } from '../lib/errors.js';
 import { isAdmin, groupAdmins, lookupAdmin, adminTag } from '../lib/admins.js';
 import { banNotice, warnCounts, whoOf, cardWho, dispAid, channelPostLink, publishToChannel, postDue, queuePos, flushQueue, maskContacts, censorProfanity, kindOf, KIND_TAGS, NO_SERIAL, danaTag, tapAllowed, adminStatsText, astatsRow, oldestPage, tutRow, atutRow, dutyGreens, bumpOut, markDeadByTg, askCatLabel, crownMap, tag } from '../lib/moderation.js';
 import { STR, L } from '../lib/strings.js';
-import { submitConfession, confirmSubmission, confirmFeedback, openChatSession, closeSession, sendStart, sendMenu, chatOpenFor, listPage, titleBits, cardButtons } from './message.js';
+import { submitConfession, confirmSubmission, confirmFeedback, openChatSession, closeSession, sendStart, sendMenu, chatOpenFor, listPage, titleBits, cardButtons, startGrid, moreGrid, infoGrid, convertGrid, danaSubGrid, previewActionRow } from './message.js';
 import { ADMIN_GROUP_ID, INBOX_TOPIC_ID, CHANNEL_ID, ADMIN_IDS, SUPER_ADMIN_ID, isSuper, EXEMPT_IDS, WARN_TIERS, RINGAN_SECOND_BAN_DAYS, SEDERHANA_BAN_DAYS, APPEAL_CONTACT, DRIP_FEED, MASK_CONTACTS, PROFANITY_MASK, LANG, FAQ_URL, FAQ_GATE_SEC, MAP_URL, BUS_URL, TERMS_URL, MONOFORUM_CHAT, MONOFORUM_LINK, SEND_TO_BOT_URL } from '../lib/config.js';
 
 // Confession cards: accept / warn / ban / undo — all keyed by submission #C,
@@ -444,13 +444,39 @@ async function handle(query) {
   }
 
   // Preview intent conversion: re-kind a staged submission (owner only).
+  // Convert page (opened in place from the preview): all supported kinds.
+  if (data.startsWith('convmore_') || data.startsWith('convback_')) {
+    const id = Number(data.split('_')[1]);
+    const sub = await db.select().from(submissions).where(eq(submissions.id, id)).get().catch(() => null);
+    const owner = sub ? await db.select().from(users).where(eq(users.id, sub.userId)).get().catch(() => null) : null;
+    if (!sub || !owner || query.from.id !== owner.tgId) {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: sub ? T.notYou : T.gone });
+      return;
+    }
+    const tt = L(owner);
+    if (sub.status !== 'unconfirmed') {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: tt.alreadyPreview });
+      return;
+    }
+    const markup = data.startsWith('convmore_') ? convertGrid(tt, id) : previewActionRow(tt, id, 'confession', null);
+    try {
+      await api.editMessageReplyMarkup({ chat_id: query.message.chat.id, message_id: query.message.message_id, reply_markup: markup });
+    } catch {
+      try { await api.sendMessage({ chat_id: query.message.chat.id, text: tt.actionLead, reply_markup: markup }); } catch {}
+    }
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: data.startsWith('convmore_') ? tt.btnMore : tt.backU });
+    return;
+  }
+
   if (data.startsWith('convert_')) {
-    const [, idStr, kind] = data.split('_');
-    if (kind !== 'question' && kind !== 'lost' && kind !== 'found') {
+    const parts = data.split('_');
+    const id = Number(parts[1]);
+    const kind = parts[2];
+    const dsub = parts[3] ?? null;
+    if (!['question', 'lost', 'found', 'dana', 'suggest', 'info'].includes(kind)) {
       await api.answerCallbackQuery({ callback_query_id: query.id, text: t.unknownKind });
       return;
     }
-    const id = Number(idStr);
     const sub = await db.select().from(submissions).where(eq(submissions.id, id)).get().catch(() => null);
     const owner = sub ? await db.select().from(users).where(eq(users.id, sub.userId)).get().catch(() => null) : null;
     if (!sub || !owner || query.from.id !== owner.tgId) {
@@ -462,13 +488,22 @@ async function handle(query) {
       await api.answerCallbackQuery({ callback_query_id: query.id, text: t.alreadyPreview });
       return;
     }
-    await db.update(submissions).set({ kind, isQuestion: kind === 'question' ? 1 : 0 }).where(eq(submissions.id, id)).run();
+    // Dana asks its sub-type first (#cariandana vs #dermakilat).
+    if (kind === 'dana' && !dsub) {
+      try { await api.editMessageReplyMarkup({ chat_id: query.message.chat.id, message_id: query.message.message_id, reply_markup: danaSubGrid(t, id) }); } catch {}
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: t.btnDana });
+      return;
+    }
+    const askSub = kind === 'dana' ? (dsub === 'kilat' ? 'kilat' : 'program') : null;
+    await db.update(submissions).set({ kind, isQuestion: kind === 'question' ? 1 : 0, askSub }).where(eq(submissions.id, id)).run();
     sub.kind = kind;
     sub.isQuestion = kind === 'question' ? 1 : 0;
+    sub.askSub = askSub;
+    const tagK = kind === 'dana' ? (askSub === 'kilat' ? '#dermakilat' : '#cariandana') : KIND_TAGS[kind];
     const tb = titleBits(t, sub, kind);
-    const newLabel = `${t.actionLead} ${tb.text}:${t.kindNote(KIND_TAGS[kind])}`;
+    const newLabel = `${t.actionLead} ${tb.text}:${t.kindNote(tagK)}`;
     const newRow = { inline_keyboard: [[
-      { text: `${t.confirmWord} (${KIND_TAGS[kind]})`, callback_data: `confirm_${id}` },
+      { text: `${t.confirmWord} (${tagK})`, callback_data: `confirm_${id}` },
       { text: t.cancelBtn, callback_data: `cancelconf_${id}` },
     ]] };
     let convOk = true;
@@ -483,10 +518,10 @@ async function handle(query) {
       // so nothing else goes stale).
       try { await api.deleteMessage({ chat_id: query.message.chat.id, message_id: query.message.message_id }); } catch {}
       try {
-        await api.sendMessage({ chat_id: query.message.chat.id, text: `${t.actionLead} ${tb.html}:${t.kindNote(KIND_TAGS[kind])}`, parse_mode: 'HTML', reply_markup: newRow });
+        await api.sendMessage({ chat_id: query.message.chat.id, text: `${t.actionLead} ${tb.html}:${t.kindNote(tagK)}`, parse_mode: 'HTML', reply_markup: newRow });
       } catch {}
     }
-    await api.answerCallbackQuery({ callback_query_id: query.id, text: t.convertToast(KIND_TAGS[kind]) });
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: t.convertToast(tagK) });
     try { await api.sendMessage({ chat_id: query.message.chat.id, text: t.convertGuide[kind] }); } catch {}
     return;
   }
@@ -511,7 +546,7 @@ async function handle(query) {
   }
 
   // /start rich buttons: the DM owner only (chat.id == user id in private).
-  if (data === 'go_faq' || data === 'go_chat' || data === 'send_conf' || data === 'ask_q' || data === 'faq_proceed' || data.startsWith('askcat:') || data.startsWith('tut:') || data === 'lostfound' || data === 'lost_new' || data === 'found_new' || data === 'dana_new' || data.startsWith('dana_sub:') || data === 'dana_back' || data === 'suggest_new' || data === 'info_new' || data === 'feedback_new' || data === 'iklan_info' || data === 'event_info' || data === 'grid_help' || data === 'grid_tut' || data === 'menu_noop' || data === 'noop_kind' || data === 'dismiss' || data.startsWith('armcancel:')) {
+  if (data === 'go_faq' || data === 'go_chat' || data === 'send_conf' || data === 'ask_q' || data === 'faq_proceed' || data.startsWith('askcat:') || data.startsWith('tut:') || data === 'lostfound' || data === 'lost_new' || data === 'found_new' || data === 'dana_new' || data.startsWith('dana_sub:') || data === 'dana_back' || data === 'suggest_new' || data === 'info_new' || data === 'feedback_new' || data === 'iklan_info' || data === 'event_info' || data === 'grid_more' || data === 'grid_info' || data === 'grid_back' || data === 'grid_help' || data === 'grid_tut' || data === 'menu_noop' || data === 'noop_kind' || data === 'dismiss' || data.startsWith('armcancel:')) {
     // Stateless anywhere: deleting the bot's own bubble + paging the static
     // user tutorial. Everything else below mutates state → DM-locked.
     const freePass = data === 'dismiss' || data.startsWith('tut:');
@@ -552,6 +587,13 @@ async function handle(query) {
     }
     if (data === 'noop_kind') {
       await api.answerCallbackQuery({ callback_query_id: query.id, text: t.kindSepHint });
+      return;
+    }
+    // Menu sub-pages: edit the same message's keyboard in place.
+    if (data === 'grid_more' || data === 'grid_info' || data === 'grid_back') {
+      const g = data === 'grid_more' ? moreGrid(t) : data === 'grid_info' ? infoGrid(t) : startGrid(t);
+      try { await api.editMessageReplyMarkup({ chat_id: query.message.chat.id, message_id: query.message.message_id, reply_markup: g }); } catch {}
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: data === 'grid_back' ? t.backU : t.menuHead });
       return;
     }
     if (data === 'go_faq') {
@@ -1240,7 +1282,11 @@ async function handle(query) {
       }
       return;
     }
-    await db.update(submissions).set({ status: 'approved', channelMessageIds: channelIds, acceptedBy: adminId }).where(eq(submissions.id, id)).run();
+    // Keep old ids on republish: an over-48h post can only be tombstoned, and
+    // its id must stay reachable for a later Undo (overwriting orphaned it).
+    const prevIds = Array.isArray(sub.channelMessageIds) ? sub.channelMessageIds : [];
+    const mergedIds = [...new Set([...channelIds, ...prevIds])];
+    await db.update(submissions).set({ status: 'approved', channelMessageIds: mergedIds, acceptedBy: adminId }).where(eq(submissions.id, id)).run();
     await db.insert(audit).values({ adminId, action: isRepublish ? 'republish' : 'accept', targetUserId: sub.userId, reason: `#C${id}` }).run();
     const postUrl = channelIds.length ? await channelPostLink(channelIds[0]).catch(() => null) : null;
     await editCard(query, (isRepublish ? '🔁 Republished' : '✅ Accepted') + seqLabel + (channelIds.length ? ` · #${channelIds[0]}` : ''), { inline_keyboard: [[{ text: 'Undo', callback_data: `undo:${id}` }]] }, postUrl);
@@ -1252,35 +1298,58 @@ async function handle(query) {
     return;
   }
 
-  // ---- Undo → delete channel post, fallback tombstone ----
+  // ---- Undo → delete channel post; tombstone once the 48h delete window is
+  // gone (admin rights don't extend it for the bot's own posts). State only
+  // flips when every post is gone or tombstoned; otherwise Undo stays retryable.
   if (data.startsWith('undo:')) {
     const id = cid(data.slice(5));
     const sub = await db.select().from(submissions).where(eq(submissions.id, id)).get();
-    if (!sub || sub.status !== 'approved') {
+    if (!sub || !['approved', 'warned', 'approved-undone'].includes(sub.status)) {
       await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Nothing to undo.' });
       return;
     }
     const ids = Array.isArray(sub.channelMessageIds) ? sub.channelMessageIds : [];
-    let ok = true;
+    if (!ids.length) {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: 'No channel post on record — remove manually.' });
+      return;
+    }
+    let deleted = 0, tombstoned = 0, stuck = 0;
     for (const mid of ids) {
       try {
         await api.deleteMessage({ chat_id: CHANNEL_ID, message_id: mid });
-      } catch {
-        ok = false;
-        try {
-          await api.editMessageText({ chat_id: CHANNEL_ID, message_id: mid, text: '[removed by mods]' });
-          ok = true;
-        } catch { ok = false; }
+        deleted++;
+        continue;
+      } catch (e) {
+        const desc = String(e?.description ?? e?.message ?? e);
+        if (/not found/i.test(desc)) { deleted++; continue; } // already gone
+      }
+      // Too old: the bot can never delete its own post again — strip the content.
+      try {
+        if (sub.mediaKind === 'text') await api.editMessageText({ chat_id: CHANNEL_ID, message_id: mid, text: '[removed by mods]' });
+        else await api.editMessageCaption({ chat_id: CHANNEL_ID, message_id: mid, caption: '[removed by mods]' });
+        tombstoned++;
+      } catch (e2) {
+        const d2 = String(e2?.description ?? e2?.message ?? e2);
+        if (/not modified/i.test(d2)) tombstoned++; // already tombstoned
+        else stuck++;
       }
     }
-    await db.update(submissions).set({ status: 'approved-undone' }).where(eq(submissions.id, id)).run();
-    await db.insert(audit).values({ adminId, action: 'undo', targetUserId: sub.userId, reason: `#C${id}` }).run();
-    await editCard(query, '↩️ Undone', cardButtons(id));
-    await api.answerCallbackQuery({ callback_query_id: query.id, text: ok ? `Undone #C${id}.` : 'Delete failed — remove manually.' });
-    try {
-      const u = await db.select().from(users).where(eq(users.id, sub.userId)).get();
-      if (u) { await verdictDM(u.tgId, sub.userMessageId, L(u).undoRemoved(id)); await bumpOut(); }
-    } catch {}
+    const allGone = stuck === 0;
+    if (allGone) {
+      await db.update(submissions).set({ status: 'approved-undone' }).where(eq(submissions.id, id)).run();
+    }
+    await db.insert(audit).values({ adminId, action: 'undo', targetUserId: sub.userId, reason: `#C${id} del:${deleted} tomb:${tombstoned} stuck:${stuck}` }).run();
+    if (allGone) {
+      await editCard(query, `↩️ Undone${tombstoned ? ' (tombstoned)' : ''}`, cardButtons(id));
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: `Undone #C${id}${tombstoned ? ' (tombstoned)' : ''}.` });
+      try {
+        const u = await db.select().from(users).where(eq(users.id, sub.userId)).get();
+        if (u) { await verdictDM(u.tgId, sub.userMessageId, L(u).undoRemoved(id)); await bumpOut(); }
+      } catch {}
+    } else {
+      await editCard(query, `⚠️ ${stuck}/${ids.length} post(s) still live`, { inline_keyboard: [[{ text: 'Undo', callback_data: `undo:${id}` }]] });
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: `Removed ${deleted + tombstoned}/${ids.length} — ${stuck} need manual delete.` });
+    }
     return;
   }
 
@@ -1763,18 +1832,38 @@ async function handle(query) {
       await api.answerCallbackQuery({ callback_query_id: query.id, text: 'Nothing to delete.' });
       return;
     }
-    let gone = 0;
+    let gone = 0, tomb = 0, stuck = 0;
     for (const mid of chanIds) {
-      try { await api.deleteMessage({ chat_id: CHANNEL_ID, message_id: mid }); gone++; } catch {}
+      try { await api.deleteMessage({ chat_id: CHANNEL_ID, message_id: mid }); gone++; continue; } catch (e) {
+        const desc = String(e?.description ?? e?.message ?? e);
+        if (/not found/i.test(desc)) { gone++; continue; }
+      }
+      try {
+        if (sub.mediaKind === 'text') await api.editMessageText({ chat_id: CHANNEL_ID, message_id: mid, text: '[removed by mods]' });
+        else await api.editMessageCaption({ chat_id: CHANNEL_ID, message_id: mid, caption: '[removed by mods]' });
+        tomb++;
+      } catch (e2) {
+        const d2 = String(e2?.description ?? e2?.message ?? e2);
+        if (/not modified/i.test(d2)) tomb++;
+        else stuck++;
+      }
     }
-    await db.update(deletes).set({ status: 'applied' }).where(eq(deletes.id, id)).run();
-    await db.update(submissions).set({ status: 'approved-undone' }).where(eq(submissions.id, sub.id)).run();
-    await db.insert(audit).values({ adminId, action: 'del_apply', targetUserId: sub.userId, reason: `#C${sub.id} msgs:${gone}/${chanIds.length}` }).run();
-    await editCard(query, '🗑️ Deleted', { inline_keyboard: [] });
-    await api.answerCallbackQuery({ callback_query_id: query.id, text: `Deleted #C${sub.id}.` });
-    try {
-      if (author) await verdictDM(author.tgId, sub.userMessageId, L(author).delApplied(sub.id));
-    } catch {}
+    await db.insert(audit).values({ adminId, action: 'del_apply', targetUserId: sub.userId, reason: `#C${sub.id} del:${gone} tomb:${tomb} stuck:${stuck}/${chanIds.length}` }).run();
+    if (stuck === 0) {
+      await db.update(deletes).set({ status: 'applied' }).where(eq(deletes.id, id)).run();
+      await db.update(submissions).set({ status: 'approved-undone' }).where(eq(submissions.id, sub.id)).run();
+      await editCard(query, '🗑️ Deleted', { inline_keyboard: [] });
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: `Deleted #C${sub.id}${tomb ? ' (tombstoned)' : ''}.` });
+      try {
+        if (author) await verdictDM(author.tgId, sub.userMessageId, L(author).delApplied(sub.id));
+      } catch {}
+    } else {
+      await editCard(query, `⚠️ ${stuck}/${chanIds.length} post(s) still live`, { inline_keyboard: [[
+        { text: 'Apply again', callback_data: `del_apply:${id}` },
+        { text: 'Dismiss', callback_data: `del_dismiss:${id}` },
+      ]] });
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: `Removed ${gone + tomb}/${chanIds.length} — ${stuck} need manual delete.` });
+    }
     return;
   }
 

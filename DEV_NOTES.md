@@ -1,6 +1,95 @@
 # DEV_NOTES — telegram_bot
 
-Latest: Checkpoint 24 — 30 Nov 2026 (admin codes + !all in-topic).
+Latest: Checkpoint 26 — 17 Dec 2026 (button/menu UX pass + native `style` discovery).
+
+## Checkpoint 26 — 17 Dec 2026 (button/menu UX pass + native `style` discovery)
+
+Headspace: a long owner-feedback session on @unijaconfession_chatbot that kept
+peeling: "too much wording" → menu layout → "why rich buttons at all" → a
+probe that changed the whole design. The turning point was proving that
+native inline buttons accept `style` (success/danger/primary) in the current
+Bot API, which retired rich messages from every interactive path. Both bot
+copies were re-synced by key (they had diverged before this session), all
+deploys green, everything still uncommitted.
+
+What shipped (UNCOMMITTED in git; LIVE-PUSHED to both bots + testing bot):
+- @unijaconfession_chatbot V1.9.0 161226 and @Just_arobot V1.9.1 161226:
+  two-level native menu (`grid_more`/`grid_info`/`grid_back`, edited in place),
+  colored `style` buttons on key actions, preview convert page (Question/Lost/
+  Found/Dana/Suggest/Info; Dana sub-type first), collapsible `/start` via rich
+  HTML `<details>` with the UID line + quoted note, short acks with warnings
+  folded into `<details>`, shortened gates, owner's tutorial copy, grouped
+  `/help`.
+- Testing bot: `/probecolor` probe (native inline `style` variants + rich ref).
+- Undo past 48h fix (Checkpoint 25) deployed earlier in the session.
+
+Bugs + lessons:
+114. Rich-message buttons are content blocks, not `reply_markup` —
+  `editMessageReplyMarkup` can never touch them. If buttons must change in
+  place (pages, convert), send a native inline keyboard.
+115. Escaping the assembled markup (`esc(headAid)`) turned intended tags into
+  visible text. Escape leaf text only, never the composed HTML.
+116. The rich-HTML pipe collapses raw newlines and didn't render
+  `<blockquote>` in the escaped case — use explicit `<br/>`; re-test a tag
+  before writing it off (the real culprit was the escaping).
+117. Native inline buttons DO accept `style` (probed live): `success` green,
+  `danger` red, `primary` blue; `link` is rejected. Colored buttons no longer
+  require rich messages, and native stays editable.
+118. A marker-to-marker splice swallowed `sendStart` because it sat between
+  the markers. Check what lives inside a region before splicing; the deploy's
+  module check caught it.
+
+Open threads: commit the 14 modified files; `/maintenance off` on the
+confession bot; optional `/cleanup` command for orphaned channel posts;
+`adNudge` copy left unchanged on purpose; tutorial still says "1 media sehari"
+while the real limit is 4/day.
+
+## Checkpoint 25 — 16 Dec 2026 (undo past 48h: tombstone + honest state)
+
+Headspace: a "why doesn't Undo delete the old post" question became a Telegram
+limits archaeology session. Owner insisted the channel delete permission was
+already set (it was), which forced the real answer out of the docs: the 48h
+window applies to the bot's own posts no matter what `can_delete_messages`
+says. Then a calm patch-and-deploy pass on both bot copies. Deploys ran
+remotely from tokens in `bot\.env` — no TTY needed.
+
+What shipped (UNCOMMITTED in git — `git status` shows the 2 files modified;
+LIVE-PUSHED to both bots via `tgcloud push`):
+- Undo (`callback_query.js` in @unijaconfession_chatbot + @Just_arobot):
+  accepts `approved`/`warned`/`approved-undone`; per-id del/tomb/stuck tally;
+  "not found" = gone, "not modified" = already tombstoned; tombstone via
+  `editMessageText` (text) / `editMessageCaption` (media); status flips only
+  when stuck=0, else card keeps Undo retry and reports N/M live; audit reason
+  now carries `del:/tomb:/stuck:`.
+- Republish (accept) MERGES `channelMessageIds` (newest first, deduped)
+  instead of overwriting → over-48h ids stay reachable for Undo.
+- /delete apply: same tombstone fallback; the deletes row stays pending with
+  Apply again / Dismiss when stuck; author DM only on clean completion.
+- One root `.env` with per-bot token keys (gitignored); owner keeps it at
+  `bot\.env` for copy-paste to other PCs.
+
+Bugs + lessons:
+109. Undo wrote `approved-undone` unconditionally even when deleteMessage
+  failed → channel/DB desync; the next republish overwrote the id and the old
+  post was orphaned forever. Never flip state before checking the side effect;
+  merge ids, never overwrite.
+110. Tombstone used `editMessageText` for every media kind → always fails on
+  photo/video/voice/album. Text edit for text, caption edit for media; count
+  "not modified" as already tombstoned or retries wedge as stuck.
+111. `can_delete_messages` does NOT extend the 48h delete window for the bot's
+  own posts (it only covers other people's messages). Don't promise deletion
+  past 48h; design the fallback (tombstone) from the start.
+112. A shared `ok` flag across a loop reports the last id's fate, not all of
+  them. Track per-item outcomes.
+113. Native inline buttons DO accept a color (probed live on the testing bot,
+  16 Dec 2026): `style: 'success'` = green, `'danger'` = red, `'primary'` =
+  blue; `'link'` is rejected. So colored buttons no longer require rich
+  messages, and native stays editable (editMessageReplyMarkup) where rich
+  buttons can't be edited at all. Never reach for rich just to get color.
+
+Open threads: `/cleanup` command to rescan orphaned approved rows (offered,
+not built); polls/stickers can only be removed by a human admin; both bot
+files still need a git commit + push by the owner.
 
 ## Checkpoint 24 — 30 Nov 2026 (admin codes + !all in-topic)
 

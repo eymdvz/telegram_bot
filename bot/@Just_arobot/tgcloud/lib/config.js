@@ -41,7 +41,7 @@ export const TAP_LIMIT = 10; // max button taps per rolling window (abuse guard)
 export const TAP_WINDOW_SEC = 60;
 export const TAP_NOTICE_SEC = 300; // one slow-down notice per this many seconds
 
-export const VERSION = 'V 1.9.0 101126'; // user-visible bot version (V <maj>.<min>.<patch> DDMMYY; bump per slice, shown by /changelog)
+export const VERSION = 'V 1.9.1 161226'; // user-visible bot version (V <maj>.<min>.<patch> DDMMYY; bump per slice, shown by /changelog)
 
 export const ALL_COOLDOWN_SEC = 60; // shared cooldown on owner !all mention blasts
 

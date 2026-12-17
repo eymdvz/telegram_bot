@@ -241,4 +241,9 @@ export const CHANGELOG = [
     ms: 'Ban Telegram: sederhana = mute group, berat = ban group+channel; /ban [group|channel|all]; /unban angkat semua.',
     en: 'Telegram bans: medium = group mute, heavy = group+channel ban; /ban [group|channel|all]; /unban lifts all.',
   },
+  {
+    v: '1.9.1 161226', date: '16 Dec 2026',
+    ms: 'Menu lebih ringkas (2 peringkat) dengan butang berwarna, tukar jenis mesej sebelum hantar (Soalan/Hilang/Jumpa/Dana/Suggest/Info), dan semua teks notis dipendekkan.',
+    en: 'Shorter two-level menu with colored buttons, switch the message kind before sending (Question/Lost/Found/Fund/Suggest/Info), and all notice copy shortened.',
+  },
 ];

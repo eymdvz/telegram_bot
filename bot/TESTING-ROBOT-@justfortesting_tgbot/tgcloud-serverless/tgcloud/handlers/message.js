@@ -221,8 +221,44 @@ async function handle(message) {
   if (cmd === '/probe') {
     await api.sendMessage({
       ...replyParams(message),
-      text: `Probe commands (owner only):\n/probetopic [from] [to] — rich blocks catalog (${PROBES.length} shapes, official Bot API names)\n/proberichhtml [from] [to] — rich HTML catalog (${PROBEHTML.length} groups, #H01–#H10)\n/probelist — list all catalog shapes\n/specialprobe <iklanniaga|mulk|mulkrich|zohorjumaat|zohorpre|zohormasuk> — one-off specials\n/probeephemeral — ephemeral reply probe\n/dmreply <userId> <text> — write into a DM topic\n/dmreplyto <userId> <msgId> <text> — quoted reply into a DM topic\n/dmreset <userId> — clear DM card cooldown\n/solat_today|tick|status — prayer trial`,
+      text: `Probe commands (owner only):\n/probetopic [from] [to] — rich blocks catalog (${PROBES.length} shapes, official Bot API names)\n/proberichhtml [from] [to] — rich HTML catalog (${PROBEHTML.length} groups, #H01–#H10)\n/probecolor — native inline button color probe (style field)\n/probelist — list all catalog shapes\n/specialprobe <iklanniaga|mulk|mulkrich|zohorjumaat|zohorpre|zohormasuk> — one-off specials\n/probeephemeral — ephemeral reply probe\n/dmreply <userId> <text> — write into a DM topic\n/dmreplyto <userId> <msgId> <text> — quoted reply into a DM topic\n/dmreset <userId> — clear DM card cooldown\n/solat_today|tick|status — prayer trial`,
     });
+    return;
+  }
+  // Native inline button color probe: does InlineKeyboardButton accept a
+  // `style` field? One message per value so each rendering is visible;
+  // rich reference for comparison (known green/red).
+  if (cmd === '/probecolor') {
+    const out = [];
+    const variants = [['plain', {}], ['success', { style: 'success' }], ['danger', { style: 'danger' }], ['primary', { style: 'primary' }], ['link', { style: 'link' }]];
+    for (const [label, extra] of variants) {
+      try {
+        const m = await api.sendMessage({
+          ...replyParams(message),
+          text: `Native inline probe: ${label}`,
+          reply_markup: { inline_keyboard: [[{ text: label, callback_data: 'color_probe', ...extra }]] },
+        });
+        out.push(`✅ ${label} → msg ${m.message_id}`);
+      } catch (e) {
+        out.push(`❌ ${label} → ${String(e?.description ?? e?.message ?? e).slice(0, 160)}`);
+      }
+    }
+    try {
+      await api.sendRichMessage({
+        ...replyParams(message),
+        rich_message: { blocks: [
+          { type: 'paragraph', text: 'Rich reference (green/red):' },
+          { type: 'buttons', align: 'center', buttons: [
+            { text: 'Rich Green', callback_data: 'color_probe', style: 'success' },
+            { text: 'Rich Red', callback_data: 'color_probe', style: 'danger' },
+          ] },
+        ] },
+      });
+      out.push('✅ rich reference sent');
+    } catch (e) {
+      out.push(`❌ rich reference → ${String(e?.description ?? e?.message ?? e).slice(0, 160)}`);
+    }
+    await api.sendMessage({ ...replyParams(message), text: out.join('\n') });
     return;
   }
   if (cmd === '/specialprobe') {

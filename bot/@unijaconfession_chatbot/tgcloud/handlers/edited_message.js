@@ -4,7 +4,7 @@ import { users, submissions, parts } from '../schema.js';
 import { guarded } from '../lib/errors.js';
 import { STR, L } from '../lib/strings.js';
 import { maskContacts, detectGroupLink, KIND_TAGS, detectIntent, tag } from '../lib/moderation.js';
-import { previewActionText, previewActionRow, previewRichAction } from './message.js';
+import { previewActionText, previewActionRow } from './message.js';
 import { MASK_CONTACTS, GROUP_LINK_URL } from '../lib/config.js';
 
 // Caption fill-in: user edits their staged DM to add the missing caption.
@@ -86,18 +86,13 @@ async function handle(msg) {
           const kk = sub.kind ?? 'confession';
           const ri = kk === 'confession' ? detectIntent(newCap ?? '') : null;
           const qn = (KIND_TAGS[kk] && kk !== 'confession') ? t.kindNote(KIND_TAGS[kk]) : '';
-          // Rich-first with plain fallback — mirrors staging exactly.
-          const aSegs = [t.actionLead + ' ', { type: 'bold', text: t.preview(sub.id, kk) }, ':' + qn];
+          // Native keyboard (editable; colors via button `style`).
           const threadToPreview = m?.message_id ? { reply_parameters: { message_id: m.message_id } } : {};
           let am = null;
           try {
-            am = await api.sendRichMessage({ chat_id: chatId, rich_message: { blocks: [{ type: 'paragraph', text: aSegs }, ...previewRichAction(t, sub.id, kk, ri)] }, ...threadToPreview });
+            am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn), parse_mode: 'HTML', reply_markup: previewActionRow(t, sub.id, kk, ri), ...threadToPreview });
           } catch {
-            try {
-              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn), parse_mode: 'HTML', reply_markup: previewActionRow(t, sub.id, kk, ri), ...threadToPreview });
-            } catch {
-              am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn).replace(/<[^>]+>/g, ''), reply_markup: previewActionRow(t, sub.id, kk, ri) });
-            }
+            am = await api.sendMessage({ chat_id: chatId, text: previewActionText(t, sub, kk, qn).replace(/<[^>]+>/g, ''), reply_markup: previewActionRow(t, sub.id, kk, ri) });
           }
           if (am?.message_id) set.actionMsgId = am.message_id;
         }

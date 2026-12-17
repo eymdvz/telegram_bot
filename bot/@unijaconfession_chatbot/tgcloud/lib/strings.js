@@ -8,15 +8,38 @@ export const STR = {
   ms: {
     // ---- /start (rich paragraph segments) ----
     startHead: (name) => `👋 Hi ${name}, Selamat Datang ke Unija Confession Chatbot 😍`,
-    startBody: ({ limits, mask }) =>
-      `\n\nAnda boleh hantar confession atau anything di bot ini untuk disiarkan di channel.\n\n1️⃣ PENTING & LARANGAN KERAS ❗❗\n❌ DILARANG SAMA SEKALI menghantar mesej berkaitan:\n§quote§\n• link cut price item TikTok Shop (you akan kena BAN FOREVER)\n• Iklan perniagaan (menjual) atau promote produk / servis\n• Jual buku, jual tiket, atau barang preloved/bundle\n• Promosi atau cari kekosongan rumah sewa\n§quote§\n\n🎪 Promote Event atau program → bukan di bot ini, sila promote di channel @officialUniSZAannouncement.\n💰 Cari dana program dibenarkan — guna butang 💰 Cari Dana (dipost dengan #cariandana).\n\nSila baca peringatan penuh di sini:\n⚠️ Larangan Iklan & menjual ⚠️\nhttps://t.me/unijaconfession/61294\n\n⚠️ Kalau you hantar juga, andai mood admin baik, mesej anda akan diabaikan atau hanya diberikan amaran sahaja. Kalau tak... anda mungkin akan terus dibanned untuk menggunakan bot ini.\n§§\n2️⃣ WAJIB BACA DULU 👉 General Notes 👈\nhttps://t.me/unijaconfession/44339\n• Ada soalan? Semak jawapan dulu di #unijafaq 👉 https://t.me/unijaconfession/66437 atau search keyword di channel sebelum bertanya. Jika tiada jawapan atau tak faham, baru boleh tanya ya.\n§§\n3️⃣ Cara hantar mesej kepada bot ini:\n• ${limits}\n• Sertakan gambar bersama caption di dalam satu mesej sahaja (sekiranya ada)${mask}\n• Jika nak reply, ikut cara di channel: https://t.me/unijaconfession/46470\n\n4️⃣ 🔒 Privasi anda satu keutamaan.\n• Mesej anda dihantar semula oleh bot — tiada forward dari akaun anda.\n\n5️⃣ ✨ Confess dan share anything dengan bijak. Jaga adab. Luv u all 🫶\n\nHantar confession anda sekarang, atau /help untuk semua arahan.`,
+    startHtml: ({ limits, mask }) =>
+      `
+
+<br/><br/>Hantar confession atau apa-apa message di bot ini untuk dipost di channel.<br/><br/>⚠️ <b>Iklan &amp; jualan DILARANG</b> dan link cut-price TikTok Shop = BAN FOREVER.<br/><a href="https://t.me/unijaconfession/61294">Baca peraturan penuh</a>.
+
+<details><summary>1️⃣ Peraturan &amp; larangan</summary>• link cut-price item TikTok Shop (BAN FOREVER)<br/>• iklan perniagaan / promote produk / servis<br/>• jual buku, tiket, barang preloved/bundle<br/>• promosi atau cari rumah sewa<br/><br/>🎪 Promote event → <a href="https://t.me/officialUniSZAannouncement">@officialUniSZAannouncement</a><br/>💰 Cari dana program dibenarkan — guna butang 💰 Cari Dana.<br/>⚠️ Kalau hantar juga: mesej diabaikan, amaran, atau terus ban.</details>
+
+<details><summary>2️⃣ Wajib baca dulu</summary><a href="https://t.me/unijaconfession/44339">General Notes</a><br/>• Ada soalan? Semak <a href="https://t.me/unijaconfession/66437">#unijafaq</a> atau search keyword di channel dahulu.</details>
+
+<details><summary>3️⃣ Cara hantar</summary>• ${limits}<br/>• Sertakan gambar + caption dalam satu mesej${mask}<br/>• Nak reply? Ikut <a href="https://t.me/unijaconfession/46470">cara ini</a></details>
+
+<details><summary>4️⃣ Privasi</summary>🔒 Mesej anda dihantar semula oleh bot — tiada forward dari akaun anda.</details>
+
+<details><summary>5️⃣ Tips</summary>✨ Confess dan share dengan bijak. Jaga adab. Luv u all 🫶</details>
+
+Hantar confession anda sekarang, atau /help untuk semua arahan.`,
+      startShort: ({ limits }) =>
+      `
+
+⚠️ Iklan & jualan dilarang.
+• ${limits}
+
+Hantar confession anda sekarang, atau /help.`,
     limitsLine: ({ media, texts }) => `Hantar satu per satu — maksimum ${media} media sehari${texts ? `, ${texts} teks sejam` : ''}`,
     maskLine: ' E-mel dan link disembunyikan secara automatik.',
     // ---- grid buttons ----
-    btnSend: 'Hantar Confession Biasa',
-    btnAsk: 'Tanya Soalan',
-    btnRules: 'Peraturan',
-    btnChat: 'Chat Dengan Admin',
+    btnSend: '✍️ Hantar Confession',
+    btnMore: '❓ Other Message Type',
+    btnBotInfo: 'ℹ️ Info & Bantuan',
+    btnAsk: '❓ Tanya Soalan',
+    btnRules: '📜 Peraturan',
+    btnChat: '💬 Chat Admin',
     btnLF: '🔍 Lost & Found',
     btnFaq: '❓ FAQ',
     btnIklan: '📢 Iklan Niaga',
@@ -31,21 +54,24 @@ export const STR = {
     fbDiscarded: 'Draf feedback dibuang.',
     noDraftFeedback: 'Tiada draf feedback.',
     feedbackAck: (id) => `Terima kasih! Feedback #F${id} dihantar ke admin.`,
-    myAid: (aid) => `🆔 UID (User Identity) anda: ${aid}\nIni identiti samaran anda dalam bot ini (bukan nama sebenar), dan admin pun tak tahu siapa anda.`,
-    myCuid: (name) => `🆔 CUID (Custom User Identity) anda: ${name}\nIni identiti samaran anda dalam bot ini (bukan nama sebenar), dan admin pun tak tahu siapa anda.`,
+    myAid: (aid) => `🆔 UID (User Identity) anda: ${aid}`,
+    myCuid: (name) => `🆔 CUID (Custom User Identity) anda: ${name}`,
+    myIdNote: 'Ini identiti samaran anda dalam bot ini (bukan nama sebenar), dan admin pun tak tahu siapa anda.',
     fbPreview: (id) => `Pratonton Feedback (#F${id})`,
     // ---- post-Confirm ack ----
     ackHead: {
-      confession: `✅ Alright 👍\nMesej anda sudah diterima oleh admin, dan mohon tunggu giliran anda untuk dipost ke channel nanti.`,
-      question: `✅ Alright 👍\nSoalan anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #ask nanti.`,
-      lost: `✅ Alright 👍\nLaporan hilang anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #lost nanti.`,
-      found: `✅ Alright 👍\nLaporan jumpa anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #found nanti.`,
-      dana: `✅ Alright 👍\nMesej cari dana anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #cariandana nanti.`,
-      suggest: `✅ Alright 👍\nCadangan anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #suggest nanti.`,
-      info: `✅ Alright 👍\nMesej info anda sudah diterima oleh admin, dan mohon tunggu giliran untuk dipost ke channel dengan #info nanti.`,
+      confession: `✅ Diterima 👍\nTunggu giliran untuk dipost ke channel.`,
+      question: `✅ Diterima 👍\nTunggu giliran — dipost dengan #ask.`,
+      lost: `✅ Diterima 👍\nTunggu giliran — dipost dengan #lost.`,
+      found: `✅ Diterima 👍\nTunggu giliran — dipost dengan #found.`,
+      dana: `✅ Diterima 👍\nTunggu giliran — dipost dengan #cariandana.`,
+      suggest: `✅ Diterima 👍\nTunggu giliran — dipost dengan #suggest.`,
+      info: `✅ Diterima 👍\nTunggu giliran — dipost dengan #info.`,
     },
     ackWarn:
-      `‼️ AMARAN PENTING ‼️\n\n🔸 JANGAN SPAM\nKalau dah hantar, mohon jangan spam banyak kali. Jangan sampai admin terpaksa BAN anda 🙂\n\n🔸 IKLAN NIAGA DILARANG\nSebarang iklan niaga adalah TIDAK DIBENARKAN. Kalau dihantar juga, jangan marah juga kalau min terpaksa ban ya ☺️\n\n🔸 SILA PATUHI SOP\nJika mesej yang dihantar tidak ikut format atau SOP, min berhak untuk tidak forward ke channel.\n\n🔸 Message bot react dengan '👎' bermaksud ia di reject oleh admin`,
+      `⚠️ Jangan spam · iklan dilarang · ikut SOP. React 👎 = ditolak admin.`,
+    ackDetails:
+      `<details><summary>🔸 Jangan spam</summary>Kalau dah hantar, jangan spam banyak kali. Admin boleh BAN anda 🙂</details><details><summary>🔸 Iklan niaga dilarang</summary>Iklan niaga TIDAK DIBENARKAN. Kalau dihantar juga, admin boleh warn atau ban anda ☺️</details><details><summary>🔸 Ikut SOP</summary>Mesej yang tak ikut format atau SOP boleh di-reject dan tidak di-forward ke channel.</details><br/>👎 dari bot = di-reject oleh admin.`,
     // ---- preview flow ----
     preview: (id, k) => (k === 'question' ? `Pratonton Soalan (#C${id})` : k === 'lost' ? `Pratonton Lost (#C${id})` : k === 'found' ? `Pratonton Found (#C${id})` : k === 'dana' ? `Pratonton Dana (#C${id})` : k === 'suggest' ? `Pratonton Cadangan (#C${id})` : k === 'info' ? `Pratonton Info (#C${id})` : `Pratonton Normal Confession (#C${id})`),
     replyToPost: 'mesej asal',
@@ -76,19 +102,19 @@ export const STR = {
     unblockedPreview: 'Sekatan anda telah tamat — anda dibuka. Pratonton mesej anda sekarang.',
     mediaChatLimit: 'Had media harian dicapai (4 media sehari). Teks tanpa had — cuba media lagi esok.',
     unsupported: 'Hantar teks, foto, video, voice, sticker, dokumen atau undi/poll (1 per mesej).',
-    needCaption: 'Caption diperlukan — media tanpa konteks tidak dipost. Edit mesej anda untuk tambah caption (apa, siapa, di mana), kemudian tekan Sahkan. Atau Batal dan hantar semula.',
+    needCaption: 'Caption untuk media ini diperlukan (apa, siapa, di mana).\nEdit mesej untuk tambah caption, kemudian Sahkan. Atau Batal dan hantar semula',
     voiceNudge: 'Cadangan: tambah caption sebagai konteks untuk pendengar (edit mesej voice ini).',
     maintenance: '🛠️ Bot sedang dalam penyelenggaraan — hantaran baharu dijeda buat masa ini. Cuba lagi nanti.',
     midnight: '🌙 Sekarang waktu tengah malam (12–7 pagi) — mesej anda diterima, tapi admin sedang tidur. Jangan harap review cepat ya.',
     adNudge: '⚠️ Nampak seperti iklan menjual/carian rumah sewa — menjual barang dan sewa rumah (promote kekosongan atau cari sewa) tidak dibenarkan dan admin akan reject. Teruskan hanya jika ini bukan iklan.',
-    replyPrefixHold: (mark, url) => `Nampak seperti reply copy-paste (dikesan "${mark}").\n\nBot tidak terima reply cara ini — balas post channel guna butang Reply Telegram atau aliran reply bot. Cara betul: ${url}\n\nKalau mesej ini BUKAN reply, tekan butang di bawah untuk teruskan.`,
+    replyPrefixHold: (mark, url) => `Message ini nampak seperti reply copy-paste (dikesan "${mark}").\nBot tidak terima reply dengan cara ini.\nCara betul: ${url}\nKalau mesej ini BUKAN reply, tekan butang di bawah untuk teruskan`,
     rplClearBtn: '✅ Bukan reply, teruskan',
     rejRules: 'Mesej anda ditolak kerana melanggar peraturan channel. Sila baca General Notes sebelum hantar semula.',
     rejFormat: 'Mesej anda ditolak — format tidak lengkap. Hantar semula dengan maklumat penuh (apa, di mana, bila).',
     rejFaq: 'Soalan anda sudah ada dalam FAQ — semak FAQ channel dahulu. Soalan dalam list tidak akan dipost.',
     lowQ: '❌ Mesej terlalu pendek / tidak jelas — hantar semula dengan butiran penuh (apa, di mana, bila). Test, hai, atau dot sahaja tidak akan dipost.',
-    curseNote: '\n⚠️ Mesej anda mengandungi kata kesat — ia akan ditapis di channel (cth: babi→b*bi). Teruskan hanya jika anda setuju.',
-    replyDirect: 'Bot ini tidak menyokong reply terus — mesej anda tidak dihantar.\n\n↩️ Nak reply post channel? WAJIB ikut cara ini: https://t.me/unijaconfession/46470\n✏️ Nak betulkan post yang sudah publish? Balas mesej asal anda dengan /edit <teks baru>.\n💬 Sekadar hantar baru? Hantar mesej tanpa reply.',
+    curseNote: '\n⚠️ Mesej anda mengandungi kata kesat. Ia mungkin tetap dihantar, tapi akan ditapis di channel nanti (cth: babi→b*bi)',
+    replyDirect: 'Reply kepada message dalam chat tidak disokong, mesej tidak diterima.\n\n↩️ Reply post channel: https://t.me/unijaconfession/46470\n✏️ Betulkan post: /edit <teks baru>\n💬 Hantar baru: mesej tanpa reply.',
     replyAck: (id) => `Mesej anda sudah dihantar ke admin (#C${id}) — balas mesej ini tidak membuat hantaran baru.\nNak hantar baru? Hantar mesej tanpa reply.`,
     replyPreview: (id) => `Mesej ini masih pratonton (#C${id}) — tekan Sahkan untuk hantar ke admin, Batal untuk buang.`,
     editPollNo: 'Undi (poll) tidak boleh diedit selepas dihantar — minta admin padam post dan hantar semula.',
@@ -104,7 +130,7 @@ export const STR = {
     tplReject: 'Hi, mesej anda tidak diluluskan ke channel kerana melanggar peraturan — sila baca General Notes dan hantar semula dengan pembetulan. Soalan yang ada dalam FAQ tidak akan dipost. Terima kasih!',
     replyPrefixCleared: 'Diteruskan — tekan Sahkan pada pratonton anda.',
     replyPrefixErr: 'Nampak seperti reply copy-paste — tekan "✅ Bukan reply, teruskan" pada notis dahulu, atau hantar semula guna ciri Reply.',
-    grpHold: (mark, url) => `Nampak seperti link group (${mark}).\n\nLink group tidak dibenarkan di sini atas sebab privacy dan keselamatan — ahli group yang visible mudah disasarkan scammer. Kenapa: ${url}\n\nKalau ini BUKAN link group, tekan butang di bawah untuk teruskan.`,
+    grpHold: (mark, url) => `Message ini nampak macam mengandungi link group (${mark}).\nLink group tidak dibenarkan (atas dasar privacy & scam). Kenapa: ${url}\n\nBukan link group? Tekan butang di bawah.`,
     grpClearBtn: '✅ Bukan link group, teruskan',
     grpCleared: 'Diteruskan — tekan Sahkan pada pratonton anda.',
     grpErr: 'Nampak seperti link group — tekan "✅ Bukan link group, teruskan" pada notis dahulu, atau buang link itu dan hantar semula.',
@@ -124,18 +150,18 @@ export const STR = {
     tutBack: '‹ Kembali',
     tutNext: 'Seterusnya ›',
     tutSteps: [
-      '1️⃣ Hantar confession\nDM bot teks, foto, video, voice, sticker, dokumen atau undi/poll. Anda dapat pratonton — tekan Sahkan untuk hantar ke admin, Batal untuk buang. Nombor telefon, e-mel dan link disembunyikan automatik.',
-      '2️⃣ Pilih jenis\nConfession biasa, Tanya Soalan (dipost dengan #ask), barang Hilang (#lost) atau Jumpa (#found). Soalan mesti semak FAQ channel dahulu — tekan 📖 Buka FAQ, kemudian 🔍 Dah semak.\n💰 Cari Dana (dipost dengan #cariandana) untuk kutipan dana program — bukan iklan.\n💡 Suggest sharing (dipost dengan #suggest) untuk cadangan — harga dibenarkan, bukan iklan.\n📣 Info Sharing (dipost dengan #info) untuk makluman umum.',
-      '3️⃣ Selepas hantar\nAdmin review setiap mesej. Lulus → dipost ke channel + anda dapat link. Bot react 👎 pada mesej anda = reject. Had: 1 media sehari, teks 5 sejam + 20 sehari.\n↩️ Nak reply post channel? WAJIB ikut cara ini: https://t.me/unijaconfession/46470\n⛔ Jenis mesej yang akan ditolak: https://t.me/unijaconfession/46990\n🛠️ Bot dalam maintenance atau 🌙 lepas tengah malam (12–7 pagi)? Mesej tetap diterima — cuma review mungkin lambat.',
-      '4️⃣ Betulkan & bantuan\n/edit — balas mesej anda dengan teks baru untuk betulkan post yang sudah publish.\n/delete — balas mesej asal anda untuk minta padam post yang sudah publish.\n/chat — berbual dengan admin.\n/appeal — rayu ban.\n/cancel — tarik balik hantaran yang belum review.',
+      '1️⃣ Hantar message confession\nHantar message kepada bot ini dalam bentuk teks, foto, video, voice, sticker, dokumen atau undi/poll.\nAnda dapat pratonton (preview). Kemudian tekan Sahkan untuk hantar ke admin atau Batal untuk buang. Nombor telefon, e-mel dan link disembunyikan automatik.',
+      '2️⃣ Pilih jenis\nConfession biasa, Tanya Soalan (dipost dengan #ask), barang Hilang (#lost) atau Jumpa (#found).\nSebarang soalan mesti semak FAQ channel dahulu (tekan 📖 Buka FAQ, kemudian klik 🔍 Dah semak).\n💰 Cari Dana (dipost dengan #cariandana) untuk kutipan dana program, bukan iklan niaga.\n💡 Suggest sharing (dipost dengan #suggest) untuk cadangan, paparan harga dibenarkan, bukan iklan niaga.\n📣 Info Sharing (dipost dengan #info) untuk makluman umum.',
+      '3️⃣ Selepas message anda dihantar\nAdmin akan review setiap mesej.\nLulus → dipost ke channel + anda dapat link.\nBot react 👎 pada mesej anda = reject.\nHad: 1 media sehari, teks 5 sejam + 20 sehari.\n\n↩️ Nak reply post channel? WAJIB ikut cara ini: https://t.me/unijaconfession/46470\n⛔ Jenis mesej yang akan ditolak: https://t.me/unijaconfession/46990\n\n🛠️ Bot dalam maintenance atau 🌙 lepas tengah malam (12–7 pagi)?\nMesej tetap diterima, cuma review mungkin sedikit lambat.',
+      '4️⃣ Betulkan & bantuan\n/edit — balas mesej anda dengan teks baru untuk betulkan post yang sudah publish.\n/delete — balas mesej asal anda untuk minta padam post yang sudah publish.\n/chat — berbual dengan admin.\n/appeal — rayuan untuk hukuman ban.\n/cancel — tarik balik hantaran yang belum review.',
     ],
-    faqGate: '❓ Sebelum tanya — semak FAQ dahulu.\nSoalan yang ada dalam list FAQ tidak akan dipost ke channel. Baca dahulu; kalau tiada jawapan, tekan teruskan.\n/cancelquestion untuk batal.',
+    faqGate: '❓ Sebelum tanya, please semak FAQ dahulu. Kalau tiada jawapan yang you cari, tekan teruskan.\nSoalan yang ada dalam list FAQ tidak akan dipost ke channel. /cancelquestion untuk batal.',
     faqOpenBtn: '📖 Buka FAQ Unija',
     faqGoBtn: '🔍 Dah semak, teruskan',
-    faqNudge: 'Sila semak FAQ dahulu — tekan 📖 Buka FAQ, kemudian 🔍 Dah semak.\n/cancelquestion untuk batal.',
+    faqNudge: 'Sila semak FAQ dahulu, tekan "📖 Buka FAQ", kemudian klik "🔍 Dah semak".\n/cancelquestion untuk batal.',
     faqTooSoon: (s) => `Sila semak FAQ dahulu — tunggu ${s}s lagi.`,
     faqReady: 'Terima kasih kerana menyemak FAQ — hantar soalan anda sekarang, ia akan dipost dengan #ask selepas review.',
-    faqPick: '❓ Soalan tentang apa?\nDah semak FAQ? Soalan dalam list tidak akan dipost ke channel.\nPilih kategori (atau Langkau untuk terus hantar):',
+    faqPick: '❓ Soalan tentang apa? / Dah semak FAQ?\nSoalan dalam list tidak akan dipost ke channel.\nSila pilih kategori (atau Langkau untuk terus hantar)',
     autoQParked: 'Soalan anda disimpan — teruskan (tunggu + semak FAQ), pilih kategori, dan ia dihantar ke admin automatik tanpa perlu taip semula.',
     askNudge: 'Pilih kategori dahulu — tekan butang di atas (atau 💬 Lain untuk teruskan tanpa kategori).',
     askBack: '‹ Kembali',
@@ -243,6 +269,9 @@ export const STR = {
       question: 'Kandungan ini akan diproses sebagai soalan dan dipost dengan #ask selepas review. Soalan yang ada dalam FAQ tidak akan dipost — semak FAQ channel dahulu.\nTekan Sahkan pada pratonton untuk teruskan.',
       lost: 'Kandungan ini akan diproses sebagai laporan hilang dan dipost dengan #lost selepas review. Tekan Batal pada pratonton untuk batal.',
       found: 'Kandungan ini akan diproses sebagai laporan jumpa dan dipost dengan #found selepas review. Tekan Batal pada pratonton untuk batal.',
+      dana: 'Kandungan ini akan diproses sebagai cari dana dan dipost dengan #cariandana selepas review. Tekan Sahkan pada pratonton untuk teruskan.',
+      suggest: 'Kandungan ini akan diproses sebagai cadangan dan dipost dengan #suggest selepas review. Harga dibenarkan — bukan iklan. Tekan Sahkan pada pratonton untuk teruskan.',
+      info: 'Kandungan ini akan diproses sebagai info komuniti dan dipost dengan #info selepas review. Tekan Sahkan pada pratonton untuk teruskan.',
     },
     converted: (id, tag) => `Ditukar (#C${id}) — akan dipost dengan ${tag} selepas review. Tekan Sahkan pada pratonton anda.`,
     startFirst: 'Hantar /start dulu.',
@@ -277,21 +306,41 @@ export const STR = {
     chatOpenExtra: '\nAdmin chat dibuka — /endadminsession untuk keluar.',
     statsLine: ({ sent, pub, q, rev, w, rej, l, m }) =>
       `📊 Statistik anda — dihantar: ${sent} · dipost ✅: ${pub} · beratur ⏳: ${q} · dalam review: ${rev} · amaran ⚠️: ${w} · ditolak: ${rej}\nAmaran (60d): ringan ${l} · sederhana ${m}`,
-    help: (terms) =>
-      `/start — mula\n/status — hantaran terkini anda\n/mystats — jumlah anda
-/tutorial — panduan guna bot
-/changelog — versi + apa yang baru\n/cancel — tarik balik hantaran pending terkini\n/cancelreply — buang draf reply\n/cancelquestion — buang draf soalan\n/cancellostfound — buang draf lost/found\n/chat <mesej> — berbual dengan admin\n/endadminsession — tutup admin chat\n/edit — balas mesej anda dengan /edit <teks baru> untuk betulkan\n/appeal <teks> — rayu ban\n/changelanguage — tukar bahasa\nPeraturan: ${terms}`,
+    help: (terms) => `/start — mula\n\nInfo tentang anda\n/status — hantaran terkini anda\n/mystats — jumlah anda\n\nInfo tentang bot ini\n/tutorial — panduan guna bot\n/changelog — versi + apa yang baru\n/changelanguage — tukar bahasa\n\nBatalkan operasi\n/cancel — tarik balik hantaran pending terkini\n/cancelreply — buang draf reply\n/cancelquestion — buang draf soalan\n/cancellostfound — buang draf lost/found\n\nUrusan dengan admin\n/chat <mesej> — berbual dengan admin\n/endadminsession — tutup admin chat\n\nMessage dan posting\n/edit — balas mesej anda dengan /edit <teks baru> untuk betulkan\n/appeal <teks> — rayu ban\n\nPeraturan: ${terms}`,
   },
   en: {
     startHead: (name) => `👋 Hi ${name}, welcome to the Unija Confession Chatbot 😍`,
-    startBody: ({ limits, mask }) =>
-      `\n\nYou can send confessions or anything here to be published on the channel.\n\n1️⃣ IMPORTANT & STRICTLY BANNED ❗❗\n❌ NEVER send messages about:\n§quote§\n• TikTok Shop cut-price links (you will get BAN FOREVER)\n• Business ads (selling) or product / service promos\n• Selling books, tickets, or preloved/bundle items\n• Promos or room rentals\n§quote§\n\n🎪 Promote Event or program → not via this bot, please promote it on the @officialUniSZAannouncement channel.\n💰 Program fund hunts are allowed — use the 💰 Fund Hunt button (posted with #cariandana).\n\nRead the full warning here:\n⚠️ Ad & selling ban ⚠️\nhttps://t.me/unijaconfession/61294\n\n⚠️ If you send them anyway and the admins are in a good mood, your message will be ignored or only warned. Otherwise... you may be banned from this bot for good.\n§§\n2️⃣ READ FIRST 👉 General Notes 👈\nhttps://t.me/unijaconfession/44339\n• Got a question? Check #unijafaq 👉 https://t.me/unijaconfession/66437 for answers or search the channel first. If there's no answer or you don't understand, then ask.\n§§\n3️⃣ How to send messages to this bot:\n• ${limits}\n• Include photos with captions in a single message (if any)${mask}\n• To reply, follow the channel guide: https://t.me/unijaconfession/46470\n\n4️⃣ 🔒 Your privacy comes first.\n• Messages are re-sent by the bot — no forwards from your account.\n\n5️⃣ ✨ Confess and share anything wisely. Mind your manners. Luv u all 🫶\n\nSend your confession now, or /help for all commands.`,
+    startHtml: ({ limits, mask }) =>
+      `
+
+<br/><br/>Send confessions or any message here to be posted on the channel.<br/><br/>⚠️ <b>Ads &amp; selling are NOT allowed</b> and TikTok Shop cut-price links = BAN FOREVER.<br/><a href="https://t.me/unijaconfession/61294">Read the full rules</a>.
+
+<details><summary>1️⃣ Rules &amp; bans</summary>• TikTok Shop cut-price links (BAN FOREVER)<br/>• business ads / product / service promos<br/>• selling books, tickets, preloved/bundle items<br/>• room rental promos or hunting<br/><br/>🎪 Promote events → <a href="https://t.me/officialUniSZAannouncement">@officialUniSZAannouncement</a><br/>💰 Program fund hunts are allowed — use the 💰 Fund Hunt button.<br/>⚠️ If you send them anyway: ignored, warned, or banned.</details>
+
+<details><summary>2️⃣ Read first</summary><a href="https://t.me/unijaconfession/44339">General Notes</a><br/>• Got a question? Check <a href="https://t.me/unijaconfession/66437">#unijafaq</a> or search the channel first.</details>
+
+<details><summary>3️⃣ How to send</summary>• ${limits}<br/>• Photos + caption in ONE message${mask}<br/>• Replying? Follow <a href="https://t.me/unijaconfession/46470">this guide</a></details>
+
+<details><summary>4️⃣ Privacy</summary>🔒 Messages are re-sent by the bot — no forwards from your account.</details>
+
+<details><summary>5️⃣ Tips</summary>✨ Confess and share wisely. Mind your manners. Luv u all 🫶</details>
+
+Send your confession now, or /help for all commands.`,
+      startShort: ({ limits }) =>
+      `
+
+⚠️ Ads & selling are not allowed.
+• ${limits}
+
+Send your confession now, or /help.`,
     limitsLine: ({ media, texts }) => `One at a time — max ${media} media per day${texts ? `, ${texts} texts per hour` : ''}`,
     maskLine: ' Emails and links are auto-hidden.',
-    btnSend: 'Send Normal Confession',
-    btnAsk: 'Tanya Soalan',
-    btnRules: 'Rules',
-    btnChat: 'Chat With Admin',
+    btnSend: '✍️ Send Confession',
+    btnMore: '❓ Other Message Type',
+    btnBotInfo: 'ℹ️ Info & Bantuan',
+    btnAsk: '❓ Ask a Question',
+    btnRules: '📜 Rules',
+    btnChat: '💬 Chat Admin',
     btnLF: '🔍 Lost & Found',
     btnFaq: '❓ FAQ',
     btnIklan: '📢 Business Ads',
@@ -306,20 +355,23 @@ export const STR = {
     fbDiscarded: 'Feedback draft discarded.',
     noDraftFeedback: 'No feedback draft.',
     feedbackAck: (id) => `Thanks! Feedback #F${id} sent to the admins.`,
-    myAid: (aid) => `🆔 Your UID (User Identity): ${aid}\nThis is your alias identity inside this bot (not your real name), and even the admins don't know who you are.`,
-    myCuid: (name) => `🆔 Your CUID (Custom User Identity): ${name}\nThis is your alias identity inside this bot (not your real name), and even the admins don't know who you are.`,
+    myAid: (aid) => `🆔 Your UID (User Identity): ${aid}`,
+    myCuid: (name) => `🆔 Your CUID (Custom User Identity): ${name}`,
+    myIdNote: 'This is your alias identity inside this bot (not your real name), and even the admins don\'t know who you are.',
     fbPreview: (id) => `Feedback Preview (#F${id})`,
     ackHead: {
-      confession: `✅ Alright 👍\nYour message has been received by the admins — please wait your turn to be posted to the channel.`,
-      question: `✅ Alright 👍\nYour question has been received by the admins — please wait your turn to be posted to the channel with #ask.`,
-      lost: `✅ Alright 👍\nYour lost report has been received by the admins — please wait your turn to be posted to the channel with #lost.`,
-      found: `✅ Alright 👍\nYour found report has been received by the admins — please wait your turn to be posted to the channel with #found.`,
-      dana: `✅ Alright 👍\nYour fund-hunt message has been received by the admins — please wait your turn to be posted to the channel with #cariandana.`,
-      suggest: `✅ Alright 👍\nYour suggestion has been received by the admins — please wait your turn to be posted to the channel with #suggest.`,
-      info: `✅ Alright 👍\nYour info message has been received by the admins — please wait your turn to be posted to the channel with #info.`,
+      confession: `✅ Received 👍\nWait your turn to be posted on the channel.`,
+      question: `✅ Received 👍\nWait your turn — posted with #ask.`,
+      lost: `✅ Received 👍\nWait your turn — posted with #lost.`,
+      found: `✅ Received 👍\nWait your turn — posted with #found.`,
+      dana: `✅ Received 👍\nWait your turn — posted with #cariandana.`,
+      suggest: `✅ Received 👍\nWait your turn — posted with #suggest.`,
+      info: `✅ Received 👍\nWait your turn — posted with #info.`,
     },
     ackWarn:
-      `‼️ IMPORTANT WARNINGS ‼️\n\n🔸 NO SPAM\nOnce sent, please don't spam repeatedly. Don't force the admins to BAN you 🙂\n\n🔸 BUSINESS ADS BANNED\nAll business ads are NOT ALLOWED. If you send them anyway, don't be mad if the admins have to ban you ☺️\n\n🔸 FOLLOW THE SOP\nMessages that don't follow the format or SOP may not be forwarded to the channel.\n\n🔸 A '👎' reaction from the bot means it was rejected by an admin`,
+      `⚠️ No spam · no ads · follow the SOP. A 👎 reaction = rejected by admin.`,
+    ackDetails:
+      `<details><summary>🔸 No spam</summary>Don't spam repeatedly once sent. Admins can BAN you 🙂</details><details><summary>🔸 No business ads</summary>Business ads are NOT allowed. If sent anyway, admins may warn or ban you ☺️</details><details><summary>🔸 Follow the SOP</summary>Messages that don't follow the format or SOP may be rejected and not forwarded to the channel.</details><br/>A 👎 from the bot = rejected by an admin.`,
     preview: (id, k) => (k === 'question' ? `Question Preview (#C${id})` : k === 'lost' ? `Lost Preview (#C${id})` : k === 'found' ? `Found Preview (#C${id})` : k === 'dana' ? `Fund Hunt Preview (#C${id})` : k === 'suggest' ? `Suggestion Preview (#C${id})` : k === 'info' ? `Info Preview (#C${id})` : `Normal Confession Preview (#C${id})`),
     replyToPost: 'the original post',
     previewReplyPre: 'Reply Confession Preview for ',
@@ -344,6 +396,9 @@ export const STR = {
       question: 'This content will be handled as a question and posted with #ask after review. Questions already in the FAQ will not be posted — check the channel FAQ first.\nTap Confirm on the preview to continue.',
       lost: 'This content will be handled as a lost report and posted with #lost after review. Tap Cancel on the preview to abort.',
       found: 'This content will be handled as a found report and posted with #found after review. Tap Cancel on the preview to abort.',
+      dana: 'This content will be handled as a fund hunt and posted with #cariandana after review. Tap Confirm on the preview to continue.',
+      suggest: 'This content will be handled as a suggestion and posted with #suggest after review. Prices are fine — not an ad. Tap Confirm on the preview to continue.',
+      info: 'This content will be handled as a community notice and posted with #info after review. Tap Confirm on the preview to continue.',
     },
     maskNote: '\n(contact info auto-hidden)',
     burst: 'Slow down — one at a time (max 3 messages a minute).',
@@ -352,19 +407,19 @@ export const STR = {
     blocked: (b) => `You are blocked from sending messages (${b}).`,
     unblockedPreview: 'Your block has expired — you are unblocked. Previewing your message now.',
     unsupported: 'Send text, photo, video, voice, sticker, document or poll (1 per message).',
-    needCaption: 'A caption is required — media without context is not posted. Edit your message to add a caption (what, who, where), then tap Confirm. Or Cancel and resend.',
+    needCaption: 'A caption is required for this media (what, who, where).\nEdit the message to add a caption, then Confirm. Or Cancel and resend',
     voiceNudge: 'Suggestion: add a caption as context for listeners (edit this voice message).',
     maintenance: '🛠️ The bot is under maintenance — new submissions are paused for now. Try again later.',
     midnight: '🌙 It is midnight now (12–7am) — your message is accepted, but the admins are asleep. Do not expect a fast review.',
     adNudge: '⚠️ This looks like a selling-ad/house-rental hunt — selling items and house rentals (promoting empty slots or looking for rent) are not allowed and admins will reject. Continue only if this is not an ad.',
-    replyPrefixHold: (mark, url) => `This looks like a copy-paste reply (found "${mark}").\n\nThe bot does not accept replies this way — reply to channel posts with Telegram's Reply button or the bot reply flow. How to: ${url}\n\nIf this message is NOT a reply, tap the button below to continue.`,
+    replyPrefixHold: (mark, url) => `This message looks like a copy-paste reply (found "${mark}").\nThe bot does not accept replies this way.\nCorrect way: ${url}\nIf this message is NOT a reply, tap the button below to continue`,
     rplClearBtn: '✅ Not a reply, continue',
     rejRules: 'Your message was rejected for breaking channel rules. Please read the General Notes before resending.',
     rejFormat: 'Your message was rejected — incomplete format. Resend with full details (what, where, when).',
     rejFaq: 'Your question is already in the FAQ — check the channel FAQ first. Listed questions will not be posted.',
     lowQ: '❌ Message too short / unclear — resend with full details (what, where, when). Test, hi, or dots alone will not be posted.',
-    curseNote: '\n⚠️ Your message contains profanity — it will be censored on the channel (e.g. babi→b*bi). Continue only if you agree.',
-    replyDirect: 'This bot does not support direct replies — your message was not sent.\n\n↩️ Replying to a channel post? You MUST follow this: https://t.me/unijaconfession/46470\n✏️ Fixing a published post? Reply to your original message with /edit <new text>.\n💬 Just sending something new? Send a message without replying.',
+    curseNote: '\n⚠️ Your message contains profanity. It may still be sent, but will be censored on the channel later (e.g. babi→b*bi)',
+    replyDirect: 'Reply to a message in chat is not supported, message not accepted.\n\n↩️ Reply to a channel post: https://t.me/unijaconfession/46470\n✏️ Fix a post: /edit <new text>\n💬 Send something new: send a message without replying.',
     replyAck: (id) => `Your message is already with the admins (#C${id}) — replying here sends nothing new.\nSending something new? Send a message without replying.`,
     replyPreview: (id) => `This is still a preview (#C${id}) — tap Confirm to send it to the admins, Cancel to discard.`,
     editPollNo: 'Polls cannot be edited after posting — ask an admin to remove the post and resend.',
@@ -380,7 +435,7 @@ export const STR = {
     tplReject: 'Hi, mesej anda tidak diluluskan ke channel kerana melanggar peraturan — sila baca General Notes dan hantar semula dengan pembetulan. Soalan yang ada dalam FAQ tidak akan dipost. Terima kasih!',
     replyPrefixCleared: 'Continuing — tap Confirm on your preview.',
     replyPrefixErr: 'Looks like a copy-paste reply — tap "✅ Not a reply, continue" on the notice first, or resend using the Reply feature.',
-    grpHold: (mark, url) => `This looks like a group link (${mark}).\n\nGroup links are not allowed here for privacy and safety — groups with visible members attract scammers. Why: ${url}\n\nIf this is NOT a group link, tap the button below to continue.`,
+    grpHold: (mark, url) => `This message looks like it contains a group link (${mark}).\nGroup links are not allowed (privacy & scams). Why: ${url}\n\nNot a group link? Tap the button below.`,
     grpClearBtn: '✅ Not a group link, continue',
     grpCleared: 'Continuing — tap Confirm on your preview.',
     grpErr: 'Looks like a group link — tap "✅ Not a group link, continue" on the notice first, or remove the link and resend.',
@@ -399,18 +454,18 @@ export const STR = {
     tutBack: '‹ Back',
     tutNext: 'Next ›',
     tutSteps: [
-      '1️⃣ Send a confession\nDM the bot text, photo, video, voice, sticker, document or poll. You get a preview — tap Confirm to send it to the admins, Cancel to drop it. Phone numbers, emails and links are hidden automatically.',
-      '2️⃣ Pick a kind\nPlain confession, Ask a Question (posted with #ask), Lost (#lost) or Found (#found). Questions must check the channel FAQ first — tap 📖 Open FAQ, then 🔍 Checked, continue.\n💰 Fund Hunt (posted with #cariandana) for program fund collection — not ads.\n💡 Suggest sharing (posted with #suggest) for suggestions — prices fine, not ads.\n📣 Info Sharing (posted with #info) for community notices.',
-      '3️⃣ After sending\nAdmins review every message. Approved → posted to the channel + you get a link. A 👎 reaction from the bot on your message = rejected. Limits: 1 media a day, text 5/hour + 20/day.\n↩️ Replying to a channel post? You MUST follow these steps: https://t.me/unijaconfession/46470\n⛔ Messages that get rejected: https://t.me/unijaconfession/46990\n🛠️ Bot in maintenance or 🌙 past midnight (12–7am)? Messages are still accepted — review may just be slow.',
+      '1️⃣ Send a confession message\nSend a message to this bot as text, photo, video, voice, sticker, document or poll.\nYou get a preview. Then tap Confirm to send it to the admins or Cancel to drop it. Phone numbers, emails and links are hidden automatically.',
+      '2️⃣ Pick a kind\nPlain confession, Ask a Question (posted with #ask), Lost (#lost) or Found (#found).\nAny question must check the channel FAQ first (tap 📖 Open FAQ, then click 🔍 Checked, continue).\n💰 Fund Hunt (posted with #cariandana) for program fund collection, not business ads.\n💡 Suggest sharing (posted with #suggest) for suggestions, showing prices is allowed, not business ads.\n📣 Info Sharing (posted with #info) for community notices.',
+      '3️⃣ After your message is sent\nAdmins will review every message.\nApproved → posted to the channel + you get a link.\nA 👎 reaction from the bot on your message = rejected.\nLimits: 1 media a day, text 5/hour + 20/day.\n\n↩️ Replying to a channel post? You MUST follow this: https://t.me/unijaconfession/46470\n⛔ Messages that get rejected: https://t.me/unijaconfession/46990\n\n🛠️ Bot in maintenance or 🌙 past midnight (12–7am)?\nMessages are still accepted, review may just be a little slower.',
       '4️⃣ Fixes & help\n/edit — reply to your message with new text to fix a published post.\n/delete — reply to your original message to request removal of a published post.\n/chat — talk to the admins.\n/appeal — appeal a ban.\n/cancel — withdraw a message still in review.',
     ],
-    faqGate: '❓ Before asking — check the FAQ first.\nQuestions already in the FAQ list will not be posted to the channel. Read it first; if there is no answer, press continue.\n/cancelquestion to abort.',
+    faqGate: '❓ Before asking, please check the FAQ first. If the answer you need is not there, press continue.\nQuestions already in the FAQ list will not be posted to the channel. /cancelquestion to abort.',
     faqOpenBtn: '📖 Open Unija FAQ',
     faqGoBtn: '🔍 Checked, continue',
-    faqNudge: 'Please check the FAQ first — tap 📖 Open Unija FAQ, then 🔍 Checked, continue.\n/cancelquestion to abort.',
+    faqNudge: 'Please check the FAQ first, tap "📖 Open Unija FAQ", then click "🔍 Checked, continue".\n/cancelquestion to abort.',
     faqTooSoon: (s) => `Please check the FAQ first — wait ${s}s more.`,
     faqReady: 'Thanks for checking the FAQ — send your question now, it will be posted with #ask after review.',
-    faqPick: '❓ What is your question about?\nChecked the FAQ? Questions in the list will not be posted to the channel.\nPick a category (or Skip to send directly):',
+    faqPick: '❓ What is your question about? / Checked the FAQ?\nQuestions in the list will not be posted to the channel.\nPlease pick a category (or Skip to send directly)',
     autoQParked: 'Your question is saved — continue (wait + check the FAQ), pick a category, and it goes to the admins automatically, no retyping.',
     askNudge: 'Pick a category first — tap a button above (or 💬 Lain to continue without one).',
     askBack: '‹ Back',
@@ -450,10 +505,7 @@ export const STR = {
     chatOpenExtra: '\nAdmin chat open — /endadminsession to exit.',
     statsLine: ({ sent, pub, q, rev, w, rej, l, m }) =>
       `📊 Your stats — sent: ${sent} · published ✅: ${pub} · queued ⏳: ${q} · in review: ${rev} · warned ⚠️: ${w} · rejected: ${rej}\nWarnings (60d): ringan ${l} · sederhana ${m}`,
-    help: (terms) =>
-      `/start — begin\n/status — your latest submission\n/mystats — your totals
-/tutorial — how-to guide
-/changelog — version + recent changes\n/cancel — withdraw latest pending submission\n/cancelreply — discard an armed channel reply\n/cancelquestion — discard an armed question\n/cancellostfound — discard an armed lost/found report\n/changelanguage — switch language\n/chat <message> — talk to admins\n/endadminsession — close admin chat\n/edit — reply to your message with /edit <new text> to fix it\n/appeal <text> — appeal a ban\n/changelanguage — switch language\nRules: ${terms}`,
+    help: (terms) => `/start — begin\n\nAbout you\n/status — your latest submission\n/mystats — your totals\n\nAbout this bot\n/tutorial — how-to guide\n/changelog — version + recent changes\n/changelanguage — switch language\n\nCancel an operation\n/cancel — withdraw latest pending submission\n/cancelreply — discard an armed channel reply\n/cancelquestion — discard an armed question\n/cancellostfound — discard an armed lost/found report\n\nWith the admins\n/chat <message> — talk to admins\n/endadminsession — close admin chat\n\nMessages & posting\n/edit — reply to your message with /edit <new text> to fix it\n/appeal <text> — appeal a ban\n\nRules: ${terms}`,
     chatNotSetup: 'Admin chat is not set up yet — ask the owner.',
     busy: 'Admins are busy — send a confession or try later.',
     chatting: 'You are now chatting with admins — plain messages go to them until /endadminsession (it also closes after 30 min idle).',
